@@ -30,12 +30,14 @@ ctypes 直调驱动自带 libcuda + 内嵌 PTX float4 拷贝核（驱动 JIT）�
 
 ```
 infer-sota/
-├── config/ssh_config      # SSH 配置（格式与 ~/.ssh/config 完全一致），在此添加主机
+├── config/
+│   └── ssh_config.example  # SSH 配置模板（复制为 config/ssh_config 后填入自己的服务器）
 ├── collector/             # 采集核心包
 │   ├── sshcfg.py          #   ssh 配置解析
 │   ├── runners.py         #   执行通道：本地 / 系统 ssh / paramiko(密码)
 │   ├── nvidia.py          #   nvidia-smi 命令与解析
-│   ├── probe.py           #   torch 带宽探针（上传远端运行后即删）
+│   ├── gpu_probe_cuda.py  #   带宽探针：CUDA Driver API 直测（单文件零依赖，首选）
+│   ├── probe.py           #   探针编排 + torch 兜底探针（上传远端运行后即删）
 │   ├── storage.py         #   SQLite 存储（servers/collections/gpu_records）
 │   └── service.py         #   注册/采集/展示编排
 ├── cli.py                 # 交互一：命令行交互入口
@@ -50,6 +52,7 @@ infer-sota/
 
 ```powershell
 pip install -r requirements.txt   # paramiko + flask
+Copy-Item config\ssh_config.example config\ssh_config   # 复制模板并填入自己的服务器
 python cli.py                     # 进入命令行交互
 ```
 
