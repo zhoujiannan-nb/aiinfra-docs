@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>infer-sota · GPU 采集控制台</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='1' y='1' width='22' height='22' rx='6' fill='%233b82f6'/><path d='M13.5 4 7 13.5h4L10 20l6.5-9.5h-4L13.5 4z' fill='white'/></svg>">
+<style>
+  :root {
+    --bg:#f2f5fa; --panel:#ffffff; --panel2:#f7f9fd;
+    --line:#e3e9f2; --line2:#c8d3e4;
+    --txt:#1a2438; --dim:#5c6b8a; --faint:#8b98b4;
+    --acc:#2563eb; --acc2:#0e7490; --ok:#059669; --warn:#d97706; --err:#e11d48;
+    --mono:"Cascadia Code",Consolas,"JetBrains Mono",monospace;
+    --rad:14px;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:
+      radial-gradient(1100px 480px at 88% -12%, rgba(14,116,144,.06), transparent 60%),
+      radial-gradient(900px 420px at -8% -4%, rgba(37,99,235,.07), transparent 55%),
+      var(--bg);
+      color:var(--txt); font:14px/1.65 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif; }
+  ::selection { background:rgba(37,99,235,.18); }
+  ::-webkit-scrollbar { width:9px; height:9px; }
+  ::-webkit-scrollbar-thumb { background:#ccd6e6; border-radius:9px; border:2px solid transparent; background-clip:content-box; }
+  ::-webkit-scrollbar-thumb:hover { background:#b3c1d8; background-clip:content-box; }
+  ::-webkit-scrollbar-track { background:transparent; }
+
+  /* ── 顶栏 ─────────────────────────────── */
+  .topbar { position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:14px;
+      padding:12px 26px; background:rgba(255,255,255,.85); backdrop-filter:blur(12px);
+      border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:11px; }
+  .logo { width:33px; height:33px; border-radius:10px; display:grid; place-items:center; flex:none;
+      background:linear-gradient(135deg,#3b82f6,#0891b2);
+      box-shadow:0 4px 14px rgba(37,99,235,.3); }
+  .logo svg { width:18px; height:18px; color:#fff; }
+  .brand b { font-size:15.5px; letter-spacing:.2px; }
+  .brand small { display:block; color:var(--dim); font-size:11.5px; font-weight:400; line-height:1.3; }
+  .top-right { margin-left:auto; display:flex; align-items:center; gap:10px; }
+  .dbchip { font-size:12px; color:var(--dim); background:var(--panel);
+      border:1px solid var(--line); padding:5px 13px; border-radius:999px;
+      max-width:44vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      display:inline-flex; align-items:center; gap:7px; }
+  .dbchip svg { width:13px; height:13px; color:var(--faint); flex:none; }
+
+  main { max-width:1240px; margin:0 auto; padding:22px 26px 90px; }
+
+  /* ── 统计卡 ───────────────────────────── */
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px; }
+  .stat { position:relative; display:flex; align-items:center; gap:14px;
+      background:linear-gradient(180deg,#ffffff,#fbfcfe); border:1px solid var(--line);
+      border-radius:var(--rad); padding:16px 18px; overflow:hidden;
+      transition:transform .18s, border-color .18s, box-shadow .18s; }
+  .stat::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px;
+      background:var(--sc,var(--acc)); }
+  .stat:hover { transform:translateY(-2px); border-color:var(--line2);
+      box-shadow:0 12px 28px rgba(23,37,84,.1); }
+  .stat-ico { width:42px; height:42px; border-radius:12px; display:grid; place-items:center;
+      background:var(--scb,rgba(37,99,235,.1)); color:var(--sc,var(--acc)); flex:none; }
+  .stat-ico svg { width:20px; height:20px; }
+  .stat .num { font-size:25px; font-weight:700; letter-spacing:.3px; line-height:1.2;
+      font-variant-numeric:tabular-nums; }
+  .stat .num.txt { font-size:14px; font-weight:600; }
+  .stat .lbl { color:var(--dim); font-size:12px; margin-top:2px; }
+
+  /* ── 卡片 ─────────────────────────────── */
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px;
+      padding:20px 22px; margin-bottom:18px; box-shadow:0 6px 24px rgba(23,37,84,.06); }
+  .card-head { display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+  .card-head h2 { font-size:15px; margin:0; display:flex; align-items:center; gap:9px; }
+  .card-head h2 svg { width:17px; height:17px; color:var(--acc2); }
+  .card-head .sub { color:var(--faint); font-size:12px; }
+  .spacer { flex:1; }
+
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  input,select { background:#fff; color:var(--txt); border:1px solid var(--line2);
+      border-radius:9px; padding:8px 12px; font-size:13px; font-family:inherit;
+      transition:border-color .15s, box-shadow .15s; }
+  input:focus,select:focus { outline:none; border-color:var(--acc);
+      box-shadow:0 0 0 3px rgba(37,99,235,.14); }
+  input::placeholder { color:var(--faint); }
+  select { cursor:pointer; }
+
+  .btn { cursor:pointer; border-radius:9px; border:1px solid var(--line2); color:var(--txt);
+      background:#eef2f9; padding:8px 16px; font-size:13px; font-family:inherit;
+      display:inline-flex; align-items:center; gap:7px; transition:.15s; }
+  .btn:hover { background:#e3eaf6; border-color:#9fb3d4; }
+  .btn:active { transform:translateY(1px); }
+  .btn.primary { background:linear-gradient(135deg,#3b82f6,#2563eb); border-color:transparent;
+      color:#fff; font-weight:600; box-shadow:0 4px 14px rgba(37,99,235,.28); }
+  .btn.primary:hover { filter:brightness(1.08); }
+  .btn.ghost { background:transparent; }
+  .btn.mini { padding:4px 11px; font-size:12px; border-radius:7px; }
+  .btn.danger { background:linear-gradient(135deg,#f43f5e,#e11d48); border-color:transparent; color:#fff; }
+  .btn.danger-ghost { background:transparent; border-color:transparent; color:var(--dim); }
+  .btn.danger-ghost:hover { color:var(--err); background:rgba(225,29,72,.06); }
+  .btn.x { background:transparent; border:none; color:var(--dim); font-size:16px; padding:4px 9px; }
+  .btn.x:hover { color:var(--txt); }
+  .btn:disabled { opacity:.55; cursor:not-allowed; filter:none; transform:none; }
+  .btn svg { width:14px; height:14px; }
+
+  /* 开关 */
+  .switch { display:inline-flex; align-items:center; gap:10px; cursor:pointer; user-select:none; }
+  .switch input { display:none; }
+  .switch .track { width:37px; height:21px; border-radius:999px; background:#dde5f0;
+      border:1px solid var(--line2); position:relative; transition:.2s; flex:none; }
+  .switch .track::after { content:""; position:absolute; left:2px; top:2.5px; width:14px; height:14px;
+      border-radius:50%; background:#8b98b4; transition:.2s; }
+  .switch input:checked + .track { background:linear-gradient(135deg,#2563eb,#0891b2);
+      border-color:transparent; }
+  .switch input:checked + .track::after { left:19px; background:#fff; }
+  .switch-txt { display:flex; flex-direction:column; line-height:1.35; }
+  .switch-txt b { font-size:13px; font-weight:600; }
+  .switch-txt small { color:var(--faint); font-size:11px; }
+
+  .alias-line { color:var(--faint); font-size:12px; margin:-2px 0 12px; }
+  .alias-chip { cursor:pointer; display:inline-block; background:rgba(37,99,235,.07);
+      border:1px solid rgba(37,99,235,.25); color:var(--acc); border-radius:7px;
+      padding:1px 9px; font-size:12px; margin:2px 4px 2px 0; font-family:var(--mono); transition:.15s; }
+  .alias-chip:hover { background:rgba(37,99,235,.14); }
+  .status { font-size:13px; min-height:20px; color:var(--dim); }
+  .status.ok { color:var(--ok); } .status.err { color:var(--err); } .status.run { color:var(--acc2); }
+  .muted { color:var(--dim); } .faint { color:var(--faint); }
+
+  /* ── 表格 ─────────────────────────────── */
+  .tbl-wrap { border:1px solid var(--line); border-radius:12px; overflow:auto; max-height:440px;
+      background:#fff; }
+  table { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
+  th { color:var(--faint); font-weight:600; font-size:11px; text-transform:uppercase;
+      letter-spacing:.6px; background:#f6f8fc; position:sticky; top:0; z-index:2;
+      padding:9px 14px; text-align:left; white-space:nowrap; border-bottom:1px solid var(--line); }
+  td { padding:9px 14px; border-bottom:1px solid #edf1f8; white-space:nowrap;
+      vertical-align:middle; }
+  tbody tr:last-child td { border-bottom:none; }
+  tbody tr { transition:background .12s; }
+  tbody tr:hover td { background:rgba(37,99,235,.045); }
+  td.wrap { white-space:normal; }
+  .mono,.idlink { font-family:var(--mono); font-size:12.5px; }
+  .idlink { color:var(--acc); }
+  .idlink:hover { text-decoration:underline; }
+  .ops { display:flex; gap:6px; align-items:center; }
+  .empty { color:var(--faint); text-align:center; padding:28px 0 !important; white-space:normal; }
+  .empty svg { display:block; margin:0 auto 8px; width:28px; height:28px; opacity:.45; }
+  .sys-cell { line-height:1.5; font-size:12.5px; }
+  .sys-cell .l2 { color:var(--faint); font-size:11.5px; }
+
+  .tag { display:inline-flex; align-items:center; gap:6px; padding:2px 10px;
+      border-radius:999px; font-size:12px; line-height:1.5; white-space:nowrap; }
+  .tag .dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
+  .tag.online,.tag.ok { background:rgba(5,150,105,.1); color:var(--ok); }
+  .tag.offline,.tag.error { background:rgba(225,29,72,.09); color:var(--err); }
+  .tag.partial { background:rgba(217,119,6,.11); color:var(--warn); }
+  .tag.unknown { background:rgba(92,107,138,.1); color:var(--dim); }
+  .tag.mode { background:rgba(37,99,235,.08); color:var(--acc); font-family:var(--mono); font-size:11px; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.3; } }
+  .tag.online .dot { animation:pulse 1.8s ease-in-out infinite; }
+
+  pre.out { background:#f8fafc; border:1px solid var(--line); border-radius:10px;
+      padding:14px 16px; overflow:auto; max-height:480px; white-space:pre;
+      font:12px/1.7 var(--mono); color:#3b4a66; }
+  .out-head { display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin:14px 0 8px; color:var(--faint); font-size:12px; }
+
+  /* JSON 高亮（浅色底） */
+  .j-key { color:#0369a1; } .j-str { color:#15803d; } .j-num { color:#b45309; }
+  .j-bool { color:#6d28d9; } .j-null { color:#be185d; }
+
+  /* 骨架屏 */
+  .sk { height:12px; border-radius:6px;
+      background:linear-gradient(90deg,#e9edf5 25%,#dce3ef 45%,#e9edf5 65%);
+      background-size:200% 100%; animation:shimmer 1.2s infinite; }
+  @keyframes shimmer { to { background-position:-200% 0; } }
+
+  /* ── 弹窗 ─────────────────────────────── */
+  .modal-back { position:fixed; inset:0; z-index:100; background:rgba(15,23,42,.35);
+      backdrop-filter:blur(5px); display:none; align-items:flex-start;
+      justify-content:center; padding:4.5vh 18px; }
+  .modal-back.open { display:flex; }
+  .modal { width:min(1120px,100%); max-height:89vh; display:flex; flex-direction:column;
+      background:linear-gradient(180deg,#ffffff,#f8fafd); border:1px solid var(--line2);
+      border-radius:16px; box-shadow:0 30px 80px rgba(15,23,42,.22); animation:pop .18s ease; }
+  @keyframes pop { from { transform:translateY(12px) scale(.985); opacity:0; } }
+  .modal-head { display:flex; align-items:center; gap:14px; padding:15px 20px;
+      border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .mh-txt { min-width:0; }
+  .ttl { font-weight:700; font-size:15px; }
+  .modal-head .sub { color:var(--dim); font-size:12px; margin-top:2px; }
+  .tabs { margin-left:auto; display:flex; gap:4px; align-items:center;
+      background:#eef2f8; border:1px solid var(--line); padding:3px; border-radius:10px; }
+  .tab { cursor:pointer; border:none; background:transparent; color:var(--dim);
+      border-radius:8px; padding:6px 14px; font-size:13px; font-family:inherit; transition:.15s; }
+  .tab:hover { color:var(--txt); }
+  .tab.active { color:var(--txt); background:#fff;
+      box-shadow:0 1px 4px rgba(15,23,42,.12), inset 0 0 0 1px var(--line); }
+  .modal-body { padding:18px 20px; overflow:auto; }
+
+  .sub-t { color:var(--acc2); font-size:13px; font-weight:600; margin:18px 0 9px; }
+  .sub-t:first-child { margin-top:0; }
+  .loading-box { display:flex; align-items:center; justify-content:center; gap:10px;
+      color:var(--dim); padding:36px 0; }
+
+  /* 概览结构化卡片 */
+  .ov-facts { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  .fact { background:var(--panel2); border:1px solid var(--line); border-radius:10px;
+      padding:7px 14px; font-size:13px; }
+  .fact span { color:var(--faint); font-size:11px; display:block; line-height:1.3; }
+  .kv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+      gap:12px; margin-bottom:4px; }
+  .kv-card { background:var(--panel2); border:1px solid var(--line); border-radius:12px;
+      padding:13px 16px; }
+  .kv-t { font-size:12px; font-weight:600; color:var(--acc2); margin-bottom:9px; }
+  .kv { display:flex; justify-content:space-between; gap:12px; padding:3.5px 0; font-size:13px;
+      border-bottom:1px dashed #e6ebf4; }
+  .kv:last-child { border-bottom:none; }
+  .kv span { color:var(--faint); flex:none; }
+  .kv b { font-weight:500; text-align:right; word-break:break-all; }
+  .topo-chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .topo-chip { background:#fff; border:1px solid var(--line2); border-radius:8px;
+      padding:4px 11px; font-size:12px; color:var(--dim); font-family:var(--mono); }
+  .topo-chip b { color:var(--acc2); font-weight:600; margin-right:7px; }
+  .err-box { background:rgba(225,29,72,.05); border:1px solid rgba(225,29,72,.25);
+      border-radius:10px; padding:12px 16px; color:#be123c; font-size:13px; margin-top:14px; }
+  .err-box ul { margin:6px 0 0; padding-left:18px; }
+  .err-box li { margin:3px 0; word-break:break-all; }
+  details.report { margin-top:16px; border:1px solid var(--line); border-radius:10px;
+      overflow:hidden; }
+  details.report summary { padding:10px 14px; cursor:pointer; color:var(--dim);
+      background:#f8fafd; font-size:13px; user-select:none; }
+  details.report summary:hover { color:var(--txt); }
+  details.report[open] summary { border-bottom:1px solid var(--line); }
+  details.report pre { margin:0; border:none; border-radius:0; max-height:420px; }
+
+  /* GPU 卡片 */
+  .gpu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:12px; }
+  .gpu-card { background:#fff; border:1px solid var(--line); border-radius:12px;
+      padding:14px 16px; transition:border-color .15s, box-shadow .15s; }
+  .gpu-card:hover { border-color:var(--line2); box-shadow:0 6px 18px rgba(23,37,84,.07); }
+  .gpu-head { display:flex; align-items:center; gap:9px; margin-bottom:12px; }
+  .gpu-idx { font-weight:700; color:var(--acc2); font-family:var(--mono); font-size:13px; flex:none; }
+  .gpu-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      font-size:13px; color:var(--txt); }
+  .mrow { display:grid; grid-template-columns:44px 1fr 92px; align-items:center; gap:9px;
+      margin:7px 0; font-size:12px; }
+  .mlbl { color:var(--faint); }
+  .mval { text-align:right; font-family:var(--mono); color:var(--dim); font-weight:500;
+      font-size:11.5px; white-space:nowrap; }
+  .bar { height:6px; border-radius:99px; background:#e9eef6; overflow:hidden; }
+  .bar.thin { height:4px; margin-top:4px; min-width:96px; }
+  .bar .fill { height:100%; border-radius:99px; transition:width .5s ease; }
+  .fill.ok { background:linear-gradient(90deg,#059669,#34d399); }
+  .fill.warn { background:linear-gradient(90deg,#d97706,#fbbf24); }
+  .fill.err { background:linear-gradient(90deg,#e11d48,#fb7185); }
+  .fill.acc { background:linear-gradient(90deg,#2563eb,#0891b2); }
+  .gpu-meta { display:flex; flex-wrap:wrap; gap:5px 14px; margin-top:11px; padding-top:10px;
+      border-top:1px dashed var(--line); font-size:11.5px; color:var(--faint); }
+  .gpu-meta b { color:var(--dim); font-weight:500; font-family:var(--mono); font-size:11px; }
+
+  /* 探针分卡 */
+  .probe-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px; }
+  .probe-card { background:var(--panel2); border:1px solid var(--line); border-radius:12px;
+      padding:13px 16px; }
+  .pc-head { display:flex; align-items:center; gap:8px; font-weight:700; font-family:var(--mono);
+      color:var(--acc2); font-size:13px; margin-bottom:9px; }
+  .pc-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      font-weight:400; font-family:inherit; color:var(--faint); font-size:11px; }
+  .prow { display:grid; grid-template-columns:64px 1fr 78px; align-items:center; gap:9px;
+      margin:7px 0; font-size:12px; }
+
+  /* ── 确认对话框 ────────────────────────── */
+  .confirm-back { position:fixed; inset:0; z-index:300; background:rgba(15,23,42,.4);
+      backdrop-filter:blur(4px); display:none; place-items:center; padding:18px; }
+  .confirm-back.open { display:grid; }
+  .confirm { width:min(400px,94vw); background:#fff; border:1px solid var(--line2);
+      border-radius:16px; padding:24px; text-align:center;
+      box-shadow:0 24px 70px rgba(15,23,42,.25); animation:pop .16s ease; }
+  .cf-ico { width:46px; height:46px; margin:0 auto 13px; border-radius:50%; display:grid;
+      place-items:center; background:rgba(225,29,72,.1); color:var(--err);
+      font-size:21px; font-weight:700; }
+  .cf-msg { font-size:14px; margin-bottom:20px; line-height:1.6; word-break:break-all; }
+  .cf-btns { display:flex; gap:10px; justify-content:center; }
+
+  /* ── Toast ────────────────────────────── */
+  #toasts { position:fixed; right:18px; bottom:18px; z-index:400; display:flex;
+      flex-direction:column; gap:8px; }
+  .toast { background:#fff; border:1px solid var(--line2); border-left:3px solid var(--acc);
+      border-radius:10px; padding:10px 16px; font-size:13px;
+      min-width:230px; max-width:430px; box-shadow:0 12px 30px rgba(15,23,42,.16);
+      animation:pop .18s ease; transition:opacity .25s, transform .25s; }
+  .toast.ok { border-left-color:var(--ok); } .toast.err { border-left-color:var(--err); }
+  .toast.bye { opacity:0; transform:translateY(8px); }
+
+  .spin { width:13px; height:13px; border:2px solid rgba(255,255,255,.4);
+      border-top-color:#fff; border-radius:50%; display:none;
+      animation:rot .7s linear infinite; }
+  .spin.show { display:inline-block; }
+  .spin.big { width:18px; height:18px; border-width:2.5px;
+      border-color:rgba(37,99,235,.2); border-top-color:var(--acc); }
+  .btn.loading .spin { display:inline-block; }
+  @keyframes rot { to { transform:rotate(360deg); } }
+
+  @media (max-width:960px) { .stats { grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:600px) {
+    .stats { grid-template-columns:1fr; }
+    .topbar { padding:10px 14px; } main { padding:16px 14px 70px; }
+    .card { padding:16px; } .dbchip { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+    <div><b>infer-sota</b><small>GPU 采集控制台 · 为 vLLM 模拟计算建模存档</small></div>
+  </div>
+  <div class="top-right">
+    <button class="btn ghost" onclick="refreshAll()" title="刷新全部数据">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      刷新</button>
+    <div class="dbchip" title="SQLite 数据库">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+      {{ db_path }}</div>
+  </div>
+</header>
+
+<main>
+
+  <div class="stats">
+    <div class="stat" style="--sc:#2563eb;--scb:rgba(37,99,235,.1)">
+      <div class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
+      <div><div class="num" id="stServers">–</div><div class="lbl">已注册服务器</div></div>
+    </div>
+    <div class="stat" style="--sc:#0891b2;--scb:rgba(8,145,178,.1)">
+      <div class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+      <div><div class="num" id="stCollections">–</div><div class="lbl">累计采集次数</div></div>
+    </div>
+    <div class="stat" style="--sc:#059669;--scb:rgba(5,150,105,.1)">
+      <div class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></div>
+      <div><div class="num" id="stGpus">–</div><div class="lbl">GPU 总数（最近一次）</div></div>
+    </div>
+    <div class="stat" style="--sc:#d97706;--scb:rgba(217,119,6,.1)">
+      <div class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+      <div><div class="num txt" id="stLast">–</div><div class="lbl">最近采集</div></div>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>服务器注册</h2>
+      <span class="sub">读取 config/ssh_config（格式同 ~/.ssh/config）</span>
+      <span class="spacer"></span>
+      <button class="btn ghost" onclick="registerLocal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+        注册本机</button>
+    </div>
+    <div class="row">
+      <input id="aliasInput" list="aliasList" placeholder="主机别名，如 gpu8（回车直接注册）" style="width:250px">
+      <datalist id="aliasList"></datalist>
+      <input id="pwdInput" type="password" placeholder="ssh 密码（可选，不落盘）" style="width:200px">
+      <button class="btn primary" id="regBtn" onclick="register()">
+        <span class="spin"></span>注册服务器</button>
+    </div>
+    <div class="alias-line">可注册别名（点击填入）：<span id="aliasText">加载中…</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>别名</th><th>模式</th><th>地址</th><th>用户</th><th>状态</th><th>系统信息</th>
+          <th>注册时间</th><th>最近采集</th><th style="width:150px">操作</th></tr></thead>
+        <tbody id="serverRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>数据采集</h2>
+      <span class="sub">更新/采集已注册机器，整次数据按时间唯一 ID 存入 SQLite</span>
+    </div>
+    <div class="row">
+      <select id="collectTarget" style="min-width:215px"></select>
+      <label class="switch" title="CE/SM 双路 D2D、H2D、全卡对 P2P、64KB~256MB 分尺寸；无 torch 时自动测速选最快镜像安装">
+        <input type="checkbox" id="probeChk" checked>
+        <span class="track"></span>
+        <span class="switch-txt"><b>带宽探针</b><small>D2D(CE/SM) · H2D · 全卡对 P2P · 分块尺寸扫描</small></span>
+      </label>
+      <button class="btn primary" id="collectBtn" onclick="collect()">
+        <span class="spin"></span><span class="btn-txt">开始采集</span></button>
+      <span id="collectStatus" class="status"></span>
+    </div>
+    <div id="collectOutWrap" hidden>
+      <div class="out-head"><span>采集报告</span>
+        <button class="btn mini ghost" onclick="copyCollect(this)">复制</button></div>
+      <pre class="out" id="collectOutput"></pre>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l2.5 2"/></svg>采集历史</h2>
+      <span class="sub">点击采集 ID 查看详情（概览 / GPU 明细 / 原始 JSON）</span>
+      <span class="spacer"></span>
+      <input id="histFilter" placeholder="过滤：主机 / 采集 ID" style="width:200px">
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>采集 ID</th><th>主机</th><th>时间</th><th>状态</th><th>GPU 数</th>
+          <th>驱动</th><th>CUDA</th><th>探针</th><th style="width:150px">操作</th></tr></thead>
+        <tbody id="historyRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- 详情弹窗 -->
+<div class="modal-back" id="modalBack" onclick="backdropClose(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="mh-txt"><div class="ttl" id="mTitle">采集详情</div><div class="sub" id="mSub"></div></div>
+      <div class="tabs">
+        <button class="tab active" id="tabbtn-ov" onclick="switchTab('ov')">概览</button>
+        <button class="tab" id="tabbtn-gpu" onclick="switchTab('gpu')">GPU 明细</button>
+        <button class="tab" id="tabbtn-json" onclick="switchTab('json')">原始 JSON</button>
+      </div>
+      <button class="btn x" onclick="closeModal()" title="关闭 (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabpane" id="pane-ov"></div>
+      <div class="tabpane" id="pane-gpu" hidden></div>
+      <div class="tabpane" id="pane-json" hidden></div>
+    </div>
+  </div>
+</div>
+
+<!-- 确认对话框 -->
+<div class="confirm-back" id="confirmBack" onclick="cfBackdrop(event)">
+  <div class="confirm">
+    <div class="cf-ico">!</div>
+    <div class="cf-msg" id="cfMsg"></div>
+    <div class="cf-btns">
+      <button class="btn" onclick="cfDone(false)">取消</button>
+      <button class="btn danger" id="cfOk" onclick="cfDone(true)">确认</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '-').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f = v => (v === null || v === undefined || v === '') ? '-' : String(v);
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({ok:false, error:'响应解析失败(HTTP '+r.status+')'}));
+  if (!r.ok && !j.error) j.error = 'HTTP ' + r.status;
+  return j;
+}
+function toast(msg, cls) {
+  const t = document.createElement('div');
+  t.className = 'toast ' + (cls || '');
+  t.textContent = msg;
+  $('toasts').appendChild(t);
+  setTimeout(() => { t.classList.add('bye'); setTimeout(() => t.remove(), 260); }, 4200);
+}
+
+/* ---------- 小工具 ---------- */
+function fmtSec(s) {
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function relTime(s) {
+  if (!s) return '-';
+  const t = Date.parse(String(s).replace(' ', 'T'));
+  if (isNaN(t)) return s;
+  const d = (Date.now() - t) / 1000;
+  if (d < 0) return s;
+  if (d < 60) return '刚刚';
+  if (d < 3600) return Math.floor(d / 60) + ' 分钟前';
+  if (d < 86400) return Math.floor(d / 3600) + ' 小时前';
+  if (d < 86400 * 30) return Math.floor(d / 86400) + ' 天前';
+  return String(s).slice(0, 10);
+}
+function statusTag(st) {
+  return '<span class="tag ' + esc(st) + '"><i class="dot"></i>' + esc(st) + '</span>';
+}
+function countUp(el, val) {
+  val = Number(val) || 0;
+  const t0 = performance.now(), dur = 650;
+  function step(t) {
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = Math.round(val * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function copyText(txt, btn) {
+  const done = () => {
+    if (!btn) return;
+    const old = btn.textContent;
+    btn.textContent = '已复制 ✓';
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(done).catch(() => { fallback(); });
+  } else fallback();
+  function fallback() {
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove(); done();
+  }
+}
+function emptyRow(cols, title, hint) {
+  return '<tr><td colspan="' + cols + '" class="empty">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg>'
+    + '<div>' + title + '</div>'
+    + (hint ? '<div class="faint" style="font-size:12px;margin-top:3px">' + hint + '</div>' : '')
+    + '</td></tr>';
+}
+function skeletonRows(cols, n) {
+  let out = '';
+  for (let i = 0; i < (n || 4); i++) {
+    out += '<tr>' + Array.from({length: cols}, () => '<td><div class="sk"></div></td>').join('') + '</tr>';
+  }
+  return out;
+}
+
+/* ---------- 确认对话框 ---------- */
+let cfResolve = null;
+function askConfirm(msg, okText) {
+  $('cfMsg').textContent = msg;
+  const ok = $('cfOk');
+  ok.textContent = okText || '确认';
+  $('confirmBack').classList.add('open');
+  return new Promise(res => { cfResolve = res; });
+}
+function cfDone(v) {
+  $('confirmBack').classList.remove('open');
+  if (cfResolve) { cfResolve(v); cfResolve = null; }
+}
+function cfBackdrop(e) { if (e.target === $('confirmBack')) cfDone(false); }
+
+/* ---------- 加载 ---------- */
+async function loadAliases() {
+  const j = await api('/api/config/aliases');
+  const list = j.aliases || [];
+  $('aliasList').innerHTML = list.map(a => `<option value="${esc(a)}">`).join('');
+  $('aliasText').innerHTML = list.length
+    ? list.map(a => `<span class="alias-chip" data-alias="${esc(a)}">${esc(a)}</span>`).join('')
+    : '<span class="faint">config/ssh_config 为空，请先编辑该文件</span>';
+}
+async function loadServers() {
+  $('serverRows').innerHTML = skeletonRows(9);
+  const j = await api('/api/servers');
+  const servers = j.servers || [];
+  $('serverRows').innerHTML = servers.map(s => {
+    const mi = s.machine_info || {};
+    const l1 = esc(mi.os) || '-';
+    const l2 = [mi.cpu_model ? esc(mi.cpu_model) + (mi.cpu_cores ? ' ×' + esc(mi.cpu_cores) + '核' : '') : '',
+                mi.mem_total_gb ? esc(mi.mem_total_gb) + 'GB 内存' : ''].filter(Boolean).join(' · ');
+    return `<tr>
+      <td><b>${esc(s.alias)}</b></td>
+      <td><span class="tag mode">${esc(s.mode)}</span></td>
+      <td class="mono">${esc(s.host)}${s.mode === 'ssh' ? ':' + esc(s.port) : ''}</td>
+      <td>${esc(s.username)}</td>
+      <td>${statusTag(s.status)}</td>
+      <td class="wrap sys-cell">${l1}${l2 ? '<br><span class="l2">' + l2 + '</span>' : ''}</td>
+      <td class="muted">${esc(s.registered_at)}</td>
+      <td class="muted" title="${esc(s.last_collect_at)}">${s.last_collect_at ? relTime(s.last_collect_at) : '-'}</td>
+      <td><div class="ops">
+        <button class="btn mini" data-act="collect" data-alias="${esc(s.alias)}">采集</button>
+        <button class="btn mini danger-ghost" data-act="del" data-alias="${esc(s.alias)}">注销</button>
+      </div></td>
+    </tr>`;
+  }).join('') || emptyRow(9, '尚未注册服务器', '在上方输入别名注册，或点击右上角「注册本机」');
+  $('collectTarget').innerHTML = servers.map(s =>
+    `<option value="${esc(s.alias)}">${esc(s.alias)}（${esc(s.mode)}）</option>`).join('')
+    || '<option value="">（无已注册服务器）</option>';
+}
+let histData = [];
+async function loadHistory() {
+  $('historyRows').innerHTML = skeletonRows(9);
+  const j = await api('/api/collections?limit=50');
+  histData = j.collections || [];
+  renderHistory();
+}
+function renderHistory() {
+  const q = ($('histFilter').value || '').trim().toLowerCase();
+  const rows = histData.filter(r => !q
+    || String(r.alias || '').toLowerCase().includes(q)
+    || String(r.id || '').toLowerCase().includes(q));
+  $('historyRows').innerHTML = rows.map(r => {
+    const probeTag = !r.probe_included ? '-'
+      : (r.summary && r.summary.probe ? '<span class="tag ok">有数据</span>' : '<span class="tag unknown">无数据</span>');
+    return `<tr>
+      <td><a class="idlink" data-act="view" data-id="${esc(r.id)}">${esc(r.id)}</a></td>
+      <td><b>${esc(r.alias)}</b></td>
+      <td class="muted" title="${esc(r.collected_at)}">${relTime(r.collected_at)}</td>
+      <td>${statusTag(r.status)}</td>
+      <td>${f(r.gpu_count)}</td>
+      <td class="mono">${esc(f(r.driver_version))}</td>
+      <td class="mono">${esc(f(r.cuda_version))}</td>
+      <td>${probeTag}</td>
+      <td><div class="ops">
+        <button class="btn mini" data-act="view" data-id="${esc(r.id)}">详情</button>
+        <button class="btn mini danger-ghost" data-act="del" data-id="${esc(r.id)}">删除</button>
+      </div></td>
+    </tr>`;
+  }).join('') || emptyRow(9, q ? '没有匹配的采集记录' : '暂无采集记录',
+                           q ? '换个关键词试试' : '到上方选择主机「开始采集」');
+}
+async function loadStats() {
+  const j = await api('/api/stats');
+  if (!j.ok) return;
+  countUp($('stServers'), j.servers);
+  countUp($('stCollections'), j.collections);
+  countUp($('stGpus'), j.gpus_last);
+  const el = $('stLast');
+  if (j.last_time === '-') { el.textContent = '–'; el.title = ''; }
+  else { el.textContent = j.last_alias + ' · ' + relTime(j.last_time); el.title = j.last_time; }
+}
+function refreshAll() { loadAliases(); loadServers(); loadHistory(); loadStats(); }
+
+/* ---------- 注册 ---------- */
+async function register() {
+  const alias = $('aliasInput').value.trim();
+  if (!alias) { toast('请输入主机别名（可注册别名见下方提示）', 'err'); return; }
+  const btn = $('regBtn');
+  btn.disabled = true; btn.classList.add('loading');
+  toast('正在注册并测试连接 ' + alias + ' …');
+  try {
+    const j = await api('/api/register', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({alias, password: $('pwdInput').value || null})});
+    if (j.ok) {
+      toast('已注册 ' + alias + '（' + j.server.status + '）', 'ok');
+      $('aliasInput').value = ''; $('pwdInput').value = '';
+    } else toast('注册失败：' + j.error, 'err');
+  } catch (e) { toast('注册失败：' + e, 'err'); }
+  btn.disabled = false; btn.classList.remove('loading');
+  refreshAll();
+}
+async function registerLocal() {
+  const j = await api('/api/register-local', {method:'POST'});
+  toast(j.ok ? '已注册本机 localhost（local 模式）' : '失败：' + j.error, j.ok ? 'ok' : 'err');
+  refreshAll();
+}
+async function delServer(alias) {
+  if (!(await askConfirm('注销 ' + alias + ' ？将连同其全部采集数据一起删除，且不可恢复。', '注销'))) return;
+  const j = await api('/api/servers/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({alias})});
+  toast(j.ok ? '已注销 ' + alias : j.error, j.ok ? 'ok' : 'err');
+  refreshAll();
+}
+
+/* ---------- 采集 ---------- */
+let collectTimer = null, lastCollectText = '';
+async function collect() {
+  const alias = $('collectTarget').value;
+  if (!alias) { toast('无已注册服务器，请先注册', 'err'); return; }
+  const btn = $('collectBtn');
+  btn.disabled = true; btn.classList.add('loading');
+  $('collectOutWrap').hidden = true;
+  const st = $('collectStatus');
+  st.className = 'status run';
+  const t0 = Date.now();
+  const tick = () => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    st.textContent = '正在采集 ' + alias + ' … 已耗时 ' + fmtSec(s)
+      + ($('probeChk').checked ? '（含带宽探针，首次可能数分钟）' : '');
+  };
+  tick();
+  clearInterval(collectTimer);
+  collectTimer = setInterval(tick, 1000);
+  try {
+    const j = await api('/api/collect', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({alias, probe: $('probeChk').checked})});
+    if (j.ok) {
+      st.className = 'status ok';
+      st.textContent = '✓ 采集完成 ' + j.collection_id + '（状态 ' + j.status + '）';
+      lastCollectText = j.text || '';
+      $('collectOutput').textContent = lastCollectText;
+      $('collectOutWrap').hidden = false;
+      toast('采集完成：' + j.collection_id, 'ok');
+    } else {
+      st.className = 'status err';
+      st.textContent = '✗ 采集失败：' + j.error;
+      toast('采集失败：' + j.error, 'err');
+    }
+  } catch (e) {
+    st.className = 'status err';
+    st.textContent = '✗ 采集失败：' + e;
+    toast('采集失败：' + e, 'err');
+  }
+  clearInterval(collectTimer);
+  btn.disabled = false; btn.classList.remove('loading');
+  refreshAll();
+}
+function quickCollect(alias) {
+  $('collectTarget').value = alias;
+  collect();
+}
+function copyCollect(btn) { copyText(lastCollectText, btn); }
+
+/* ---------- 详情弹窗 ---------- */
+let curTab = 'ov', curPayload = null;
+function switchTab(name) {
+  curTab = name;
+  ['ov','gpu','json'].forEach(t => {
+    $('pane-'+t).hidden = (t !== name);
+    $('tabbtn-'+t).classList.toggle('active', t === name);
+  });
+}
+function openModal() { $('modalBack').classList.add('open'); }
+function closeModal() { $('modalBack').classList.remove('open'); }
+function backdropClose(e) { if (e.target === $('modalBack')) closeModal(); }
+function copyJson(btn) { copyText(JSON.stringify(curPayload, null, 2), btn); }
+
+/* JSON 语法高亮 */
+function jsonHtml(obj) {
+  const raw = JSON.stringify(obj, null, 2);
+  const e2 = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return raw.replace(/("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+    (m, str, colon, bool) => {
+      if (str !== undefined) {
+        return colon !== undefined
+          ? '<span class="j-key">' + e2(str) + '</span>' + colon
+          : '<span class="j-str">' + e2(str) + '</span>';
+      }
+      if (bool !== undefined) return '<span class="j-bool">' + m + '</span>';
+      return '<span class="j-num">' + m + '</span>';
+    });
+}
+
+function fact(label, valHtml) {
+  return '<div class="fact"><span>' + esc(label) + '</span>' + valHtml + '</div>';
+}
+function kvCard(title, pairs) {
+  const rows = pairs.filter(x => x[1] !== null && x[1] !== undefined && x[1] !== '')
+    .map(x => '<div class="kv"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>').join('');
+  return '<div class="kv-card"><div class="kv-t">' + esc(title) + '</div>'
+    + (rows || '<div class="faint" style="font-size:12px">无数据</div>') + '</div>';
+}
+function overviewHtml(c, text) {
+  const p = c.payload || {};
+  const mi = p.machine_info || {};
+  const drv = p.driver || {};
+  const topo = p.topo || {};
+  const nv = p.nvlink || {};
+  const sum = c.summary || {};
+  let h = '';
+  h += '<div class="ov-facts">'
+    + fact('主机', '<b>' + esc(c.alias) + '</b> <span class="faint">[' + esc(p.mode || '-') + ']</span>')
+    + fact('采集时间', esc(c.collected_at))
+    + fact('状态', statusTag(c.status))
+    + fact('GPU 数量', '<b>' + esc(c.gpu_count) + '</b>')
+    + '</div>';
+  h += '<div class="kv-grid">';
+  h += kvCard('机器信息', [
+    ['主机名', mi.hostname], ['系统', mi.os],
+    ['CPU', mi.cpu_model ? mi.cpu_model + (mi.cpu_cores ? ' ×' + mi.cpu_cores + ' 核' : '') : null],
+    ['内存', mi.mem_total_gb ? mi.mem_total_gb + ' GB' : null],
+    ['内核', mi.kernel], ['架构', mi.arch]]);
+  h += kvCard('驱动环境', [
+    ['驱动', drv.driver_version], ['CUDA', drv.cuda_version], ['NVML', drv.nvml_version],
+    ['NVLink', nv.present ? '有（检测到链路）' : '无 / 不支持'],
+    ['拓扑卡对数', sum.topo_pairs != null ? sum.topo_pairs : null]]);
+  h += '</div>';
+  const links = topo.pair_links || {};
+  const keys = Object.keys(links).sort((a, b) => {
+    const [x, y] = a.split('-').map(Number), [m, n] = b.split('-').map(Number);
+    return x - m || y - n;
+  });
+  if (keys.length) {
+    h += '<div class="sub-t">GPU 拓扑互联（' + esc(keys.length) + ' 卡对）</div><div class="topo-chips">'
+      + keys.map(k => '<span class="topo-chip"><b>' + esc(k) + '</b>' + esc(links[k].type || '?') + '</span>').join('')
+      + '</div>';
+  }
+  const errs = sum.errors || [];
+  if (errs.length) {
+    h += '<div class="err-box"><b>警告 / 错误（' + errs.length + '）</b><ul>'
+      + errs.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
+  }
+  if (text) {
+    h += '<details class="report"><summary>文本报告（与 CLI show 输出一致）</summary>'
+      + '<pre class="out">' + esc(text) + '</pre></details>';
+  }
+  return h;
+}
+
+function barRow(lbl, pct, cls, val) {
+  const w = Math.max(0, Math.min(100, Number(pct) || 0));
+  return '<div class="mrow"><span class="mlbl">' + lbl + '</span>'
+    + '<div class="bar"><div class="fill ' + cls + '" style="width:' + w + '%"></div></div>'
+    + '<b class="mval">' + esc(val) + '</b></div>';
+}
+function gpuCard(g) {
+  const util = Number(g.utilization_gpu);
+  const temp = Number(g.temperature_gpu);
+  const memTotal = Number(g.memory_total_gb) || 0;
+  const memUsed = (Number(g.memory_used_mib) || 0) / 1024;
+  const memPct = memTotal ? Math.min(100, memUsed / memTotal * 100) : 0;
+  const uCls = isNaN(util) ? 'acc' : (util >= 85 ? 'err' : util >= 60 ? 'warn' : 'ok');
+  const tCls = isNaN(temp) ? 'acc' : (temp >= 90 ? 'err' : temp >= 75 ? 'warn' : 'ok');
+  const meta = [
+    ['SM 频率', f(g.clocks_sm) + ' / ' + f(g.clocks_max_sm) + ' MHz'],
+    ['显存频率', f(g.clocks_mem) + ' / ' + f(g.clocks_max_mem) + ' MHz'],
+    ['功耗限制', f(g.power_limit) + ' / ' + f(g.power_max_limit) + ' W'],
+    ['PCIe', f(g.pcie_gen_current) + ' ×' + f(g.pcie_width_current)
+      + '（max ' + f(g.pcie_gen_max) + ' ×' + f(g.pcie_width_max) + '）'],
+    ['计算能力', f(g.compute_cap)],
+  ];
+  return '<div class="gpu-card">'
+    + '<div class="gpu-head"><span class="gpu-idx">GPU ' + esc(g.index) + '</span>'
+    + '<span class="gpu-name" title="' + esc(g.name) + '">' + esc(g.name) + '</span>'
+    + '<span class="tag unknown">' + esc(f(g.pstate)) + '</span></div>'
+    + barRow('利用率', isNaN(util) ? 0 : util, uCls, isNaN(util) ? '-' : util + ' %')
+    + barRow('显存', memPct, 'acc', memTotal ? memUsed.toFixed(1) + ' / ' + memTotal + ' GB' : '-')
+    + barRow('温度', isNaN(temp) ? 0 : temp, tCls, isNaN(temp) ? '-' : temp + ' ℃')
+    + '<div class="gpu-meta">'
+    + meta.map(m => '<span>' + m[0] + ' <b>' + esc(m[1]) + '</b></span>').join('')
+    + (g.uuid ? '<span title="' + esc(g.uuid) + '">UUID <b>' + esc(String(g.uuid).slice(0, 8)) + '…</b></span>' : '')
+    + '</div></div>';
+}
+
+/* 探针字段分卡展示：每卡一张卡片，P2P/全局单独一张 */
+const PROBE_METRICS = [
+  ['d2d_ce', 'D2D·CE'],
+  ['d2d_sm', 'D2D·SM'],
+  ['d2d',    'D2D'],
+  ['h2d',    'H2D'],
+];
+function probeFieldsHtml(pf, deviceNames) {
+  const groups = {}, rest = {};
+  Object.keys(pf).forEach(k => {
+    if (k === 'gpu_count') { rest[k] = pf[k]; return; }
+    const m = k.match(/^gpu(\d+)_(.+)_gbps$/);
+    if (m) (groups[m[1]] = groups[m[1]] || {})[m[2]] = pf[k];
+    else rest[k] = pf[k];
+  });
+  const idxs = Object.keys(groups).sort((a, b) => +a - +b);
+  /* 每项指标跨卡取最大值，用于条形归一化 */
+  const maxes = {};
+  idxs.forEach(i => Object.keys(groups[i]).forEach(mt => {
+    const v = parseFloat(groups[i][mt]);
+    if (!isNaN(v) && v > (maxes[mt] || 0)) maxes[mt] = v;
+  }));
+  let h = '<div class="probe-grid">';
+  idxs.forEach(i => {
+    const metricKeys = PROBE_METRICS.filter(m => groups[i][m[0]] !== undefined);
+    const rows = metricKeys.map(m => {
+      const v = parseFloat(groups[i][m[0]]);
+      const w = (!isNaN(v) && maxes[m[0]] > 0) ? (v / maxes[m[0]] * 100) : 0;
+      return '<div class="prow"><span class="mlbl">' + m[1] + '</span>'
+        + '<div class="bar"><div class="fill acc" style="width:' + w + '%"></div></div>'
+        + '<b class="mval">' + esc(f(groups[i][m[0]])) + '</b></div>';
+    }).join('');
+    const extra = Object.keys(groups[i]).filter(k => !PROBE_METRICS.some(m => m[0] === k));
+    const extraRows = extra.map(k => '<div class="kv"><span>' + esc(k) + '</span><b>'
+      + esc(groups[i][k]) + '</b></div>').join('');
+    const name = (deviceNames && deviceNames[+i]) || '';
+    h += '<div class="probe-card"><div class="pc-head">GPU ' + esc(i)
+      + (name ? '<span class="pc-name" title="' + esc(name) + '">' + esc(name) + '</span>' : '')
+      + '</div>' + rows + extraRows + '</div>';
+  });
+  if (Object.keys(rest).length) {
+    h += '<div class="probe-card"><div class="pc-head">P2P · 全局</div>'
+      + Object.keys(rest).sort().map(k => '<div class="kv"><span>' + esc(k) + '</span><b>'
+        + esc(rest[k]) + '</b></div>').join('')
+      + '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+function gpuTabHtml(p) {
+  const gpus = p.gpus || [];
+  const probe = p.probe || {};
+  let h = '<div class="sub-t">每卡参数</div>';
+  if (gpus.length) {
+    h += '<div class="gpu-grid">' + gpus.map(gpuCard).join('') + '</div>';
+  } else {
+    h += '<div class="faint">本次采集未获得 GPU 数据</div>';
+  }
+  h += '<div class="sub-t">带宽探针（GB/s，按卡分组；条形为同项指标跨卡占比）</div>';
+  if (probe.available) {
+    h += probeFieldsHtml(p.probe_fields || {}, probe.device_names || []);
+    h += '<div class="faint" style="margin-top:8px;font-size:12px">测量后端: '
+      + esc(probe.backend || probe.torch_source || '?')
+      + (probe.torch ? ' · torch ' + esc(probe.torch) : '')
+      + (probe.driver_version ? ' · 驱动 ' + esc(probe.driver_version) : '') + '</div>';
+    const sizes = probe.sizes || [];
+    if (sizes.length && probe.d2d_ce && typeof probe.d2d_ce['0'] === 'object') {
+      const d2 = probe.d2d_ce['0'] || {}, dsm = (probe.d2d_sm || {})['0'] || {},
+            h2 = (probe.h2d || {})['0'] || {}, p01 = (probe.p2p || {})['0-1'] || {};
+      h += '<div class="sub-t">分尺寸矩阵（GPU0 示例，全量见原始 JSON）</div>';
+      h += '<div class="tbl-wrap"><table><thead><tr><th>块大小</th><th>d2d_ce</th><th>d2d_sm</th><th>h2d</th><th>p2p 0-1</th></tr></thead><tbody>'
+        + sizes.map(s => '<tr><td class="mono">' + esc(s) + '</td><td>' + esc(d2[s]) + '</td><td>'
+          + esc(dsm[s]) + '</td><td>' + esc(h2[s]) + '</td><td>' + esc(p01[s]) + '</td></tr>').join('')
+        + '</tbody></table></div>';
+    }
+    const p2p = probe.p2p || {};
+    const pairs = Object.keys(p2p).filter(k => k.includes('-')).sort((a, b) => {
+      const [x, y] = a.split('-').map(Number), [m, n] = b.split('-').map(Number);
+      return x - m || y - n;
+    });
+    if (pairs.length) {
+      const topo = (p.topo && p.topo.pair_links) || {};
+      let max256 = 0;
+      pairs.forEach(k => {
+        const v = parseFloat((p2p[k] || {})['256MB']);
+        if (!isNaN(v) && v > max256) max256 = v;
+      });
+      h += '<div class="sub-t">卡间 P2P 带宽（GB/s，256MB 块；条形为本次峰值占比）</div>';
+      h += '<div class="tbl-wrap" style="max-height:280px"><table><thead><tr><th>卡对</th><th>拓扑</th><th>PeerAccess</th>'
+        + '<th>64KB</th><th>1MB</th><th>16MB</th><th>256MB</th></tr></thead><tbody>'
+        + pairs.map(k => {
+            const e = p2p[k] || {}, t = topo[k] || {};
+            const v = parseFloat(e['256MB']);
+            const w = (!isNaN(v) && max256 > 0) ? (v / max256 * 100) : 0;
+            return '<tr><td class="mono">' + esc(k) + '</td><td>' + esc(t.type || '?') + '</td><td>'
+              + (e.peer_access ? '<span class="tag ok">✓ 支持</span>' : '<span class="faint">-</span>') + '</td>'
+              + '<td>' + esc(e['64KB']) + '</td><td>' + esc(e['1MB']) + '</td><td>' + esc(e['16MB']) + '</td>'
+              + '<td><div>' + esc(e['256MB']) + '</div>'
+              + '<div class="bar thin"><div class="fill acc" style="width:' + w + '%"></div></div></td></tr>';
+          }).join('')
+        + '</tbody></table></div>';
+    }
+  } else {
+    const why = probe.error ? String(probe.error) : '未勾选探针';
+    h += '<div class="faint">不可用：' + esc(why.slice(0, 300)) + '</div>'
+       + '<div class="faint" style="font-size:12px;margin-top:4px">提示：探针默认开启，首选 CUDA Driver API 直测'
+       + '（驱动自带 libcuda，零安装，含 CE/SM 双路 D2D、H2D、全卡对 P2P、64KB~256MB 分尺寸）；'
+       + '仅当其不可用时回退 torch 探针（系统 torch → infer-sota venv → 自动安装）。</div>';
+  }
+  return h;
+}
+async function showDetail(id) {
+  openModal();
+  $('mTitle').textContent = '采集详情 · ' + id;
+  $('mSub').textContent = '加载中…';
+  $('pane-ov').innerHTML = '<div class="loading-box"><span class="spin big show"></span>加载中…</div>';
+  $('pane-gpu').innerHTML = '';
+  $('pane-json').innerHTML = '';
+  switchTab('ov');
+  const j = await api('/api/collections/' + encodeURIComponent(id));
+  if (!j.ok) {
+    $('pane-ov').innerHTML = '<div class="err-box">' + esc(j.error) + '</div>';
+    $('mSub').textContent = '';
+    toast(j.error, 'err');
+    return;
+  }
+  const c = j.collection;
+  curPayload = c.payload;
+  $('mSub').textContent = c.alias + ' · ' + c.collected_at + ' · 状态 ' + c.status
+    + (c.summary && c.summary.gpu_names && c.summary.gpu_names.length ? ' · ' + c.summary.gpu_names.join(', ') : '');
+  $('pane-ov').innerHTML = overviewHtml(c, j.text);
+  $('pane-gpu').innerHTML = gpuTabHtml(c.payload);
+  $('pane-json').innerHTML = '<div class="out-head"><span>payload（完整原始数据）</span>'
+    + '<button class="btn mini ghost" onclick="copyJson(this)">复制</button></div>'
+    + '<pre class="out" style="max-height:60vh">' + jsonHtml(c.payload) + '</pre>';
+}
+async function delCollection(id) {
+  if (!(await askConfirm('删除采集记录 ' + id + ' ？该操作不可恢复。', '删除'))) return;
+  const j = await api('/api/collections/' + encodeURIComponent(id) + '/delete', {method:'POST'});
+  toast(j.ok ? '已删除 ' + id : j.error, j.ok ? 'ok' : 'err');
+  closeModal();
+  refreshAll();
+}
+
+/* ---------- 事件绑定 ---------- */
+$('serverRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'collect') quickCollect(b.dataset.alias);
+  else if (b.dataset.act === 'del') delServer(b.dataset.alias);
+});
+$('historyRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'view') showDetail(b.dataset.id);
+  else if (b.dataset.act === 'del') delCollection(b.dataset.id);
+});
+$('aliasText').addEventListener('click', e => {
+  const c = e.target.closest('.alias-chip');
+  if (c) { $('aliasInput').value = c.dataset.alias; $('aliasInput').focus(); }
+});
+$('histFilter').addEventListener('input', renderHistory);
+$('aliasInput').addEventListener('keydown', e => { if (e.key === 'Enter') register(); });
+$('pwdInput').addEventListener('keydown', e => { if (e.key === 'Enter') register(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('confirmBack').classList.contains('open')) { cfDone(false); return; }
+  closeModal();
+});
+
+refreshAll();
+</script>
+</body>
+</html>

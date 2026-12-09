@@ -1,0 +1,24 @@
+# ============================================================
+# infer-sota 采集器 SSH 配置（格式与 ~/.ssh/config 完全一致）
+# 在此添加需要注册/采集的服务器，然后执行:
+#   python cli.py register <别名>
+# ============================================================
+
+Host gpu8
+    User root
+    HostName 115.231.162.180
+    IdentityFile ~/.ssh/id_rsa
+    IdentitiesOnly yes
+
+# ---- 以下为格式示例，按需取消注释并修改 ----
+# Host gpu2
+#     User root
+#     HostName 103.219.36.196
+#     Port 4321
+#     IdentityFile ~/.ssh/server_dev
+
+Host *
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    TCPKeepAlive yes
+    GSSAPIAuthentication no
