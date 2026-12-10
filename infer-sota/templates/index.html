@@ -47,7 +47,7 @@
   main { max-width:1240px; margin:0 auto; padding:22px 26px 90px; }
 
   /* ── 统计卡 ───────────────────────────── */
-  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:20px; }
   .stat { position:relative; display:flex; align-items:center; gap:14px;
       background:linear-gradient(180deg,#ffffff,#fbfcfe); border:1px solid var(--line);
       border-radius:var(--rad); padding:16px 18px; overflow:hidden;
@@ -161,6 +161,21 @@
       font:12px/1.7 var(--mono); color:#3b4a66; }
   .out-head { display:flex; align-items:center; justify-content:space-between; gap:10px;
       margin:14px 0 8px; color:var(--faint); font-size:12px; }
+
+  /* 曲线图交互（内联 SVG + 数据点悬停详情） */
+  .chart-box svg { width:100%; height:auto; display:block; }
+  .chart-box g.pt { cursor:pointer; }
+  .chart-box g.pt:hover .pt-dot { stroke:#1a2438; stroke-width:1.4; }
+  #benchTip { position:fixed; z-index:200; display:none; max-width:360px;
+      background:rgba(255,255,255,.97); border:1px solid var(--line2); border-radius:10px;
+      box-shadow:0 10px 30px rgba(23,37,84,.18); padding:10px 13px;
+      font-size:12px; line-height:1.75; pointer-events:none; }
+  #benchTip.show { display:block; }
+  #benchTip .bt-t { font-weight:600; font-size:12.5px; margin-bottom:4px;
+      border-bottom:1px solid var(--line); padding-bottom:4px; font-family:var(--mono); }
+  #benchTip .bt-r { display:flex; justify-content:space-between; gap:18px; }
+  #benchTip .bt-r span { color:var(--dim); white-space:nowrap; }
+  #benchTip .bt-r b { font-variant-numeric:tabular-nums; text-align:right; }
 
   /* JSON 高亮（浅色底） */
   .j-key { color:#0369a1; } .j-str { color:#15803d; } .j-num { color:#b45309; }
@@ -343,6 +358,10 @@
       <div class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
       <div><div class="num txt" id="stLast">–</div><div class="lbl">最近采集</div></div>
     </div>
+    <div class="stat" style="--sc:#7c3aed;--scb:rgba(124,58,237,.1)">
+      <div class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h4V10H3zM10 20h4V4h-4zM17 20h4v-7h-4z"/></svg></div>
+      <div><div class="num" id="stBench">–</div><div class="lbl">vLLM 压测记录</div></div>
+    </div>
   </div>
 
   <section class="card">
@@ -410,6 +429,42 @@
     </div>
   </section>
 
+  <section class="card">
+    <div class="card-head">
+      <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h4V10H3zM10 20h4V4h-4zM17 20h4v-7h-4z"/></svg>vLLM 基准测试</h2>
+      <span class="sub">自动发现目标机运行中的 vLLM（native/docker），记录引擎档案 + 压测矩阵 + 每请求轨迹 / 曲线图</span>
+    </div>
+    <div class="row">
+      <select id="benchTarget" style="min-width:180px"></select>
+      <label title="并发列表（留空=默认 8,16,32,64,96,128）">并发 <input id="benchConc" placeholder="8,16,32,64,96,128" style="width:150px" class="mono"></label>
+      <label title="共享前缀 token 数（默认 131072 = 128k，预热建立缓存）">共享前缀 <input id="benchPrefix" placeholder="131072" style="width:76px" class="mono"></label>
+      <label title="新增前缀列表（默认 2048,4608 = 2k 与 4.5k）">新增前缀 <input id="benchUnique" placeholder="2048,4608" style="width:100px" class="mono"></label>
+      <label title="输出 = 新增输入 ÷ 该值（默认 4，即输出为新增输入的 1/4）">输出除数 <input id="benchOutDiv" placeholder="4" style="width:44px" class="mono"></label>
+      <label title="单场景超时上限（秒），留空自动估算">超时 <input id="benchTimeout" placeholder="自动" style="width:70px" class="mono"></label>
+      <label class="switch" title="只发现 vLLM 并打印引擎档案与场景矩阵，不压测">
+        <input type="checkbox" id="benchDry">
+        <span class="track"></span>
+        <span class="switch-txt"><b>dry</b><small>只发现不压测</small></span>
+      </label>
+      <button class="btn primary" id="benchBtn" onclick="benchRun()">
+        <span class="spin"></span><span class="btn-txt">开始压测</span></button>
+      <span id="benchStatus" class="status"></span>
+    </div>
+    <div class="alias-line">场景 = 128k 共享前缀（预热 1 发建缓存，不计入统计）+ 新增前缀 2k/4.5k，输出=新增输入×1/4（512/1152）；并发 8~128，num=2×并发（32~128 自动夹取）；采集 TTFT / prefill 速度 / decode 速度曲线（平均+p95 慢尾：速度 p95 = 95% 请求 ≥ 该值），详情「曲线图」查看；客户端跑在 vLLM 所在环境（docker 容器内优先），回环地址压测无网络噪声</div>
+    <div id="benchOutWrap" hidden>
+      <div class="out-head"><span>压测日志（实时滚动）</span>
+        <button class="btn mini ghost" onclick="copyText(benchLogText,this)">复制</button></div>
+      <pre class="out" id="benchOutput" style="max-height:260px"></pre>
+    </div>
+    <div class="tbl-wrap" style="margin-top:12px">
+      <table>
+        <thead><tr><th>压测 ID</th><th>主机</th><th>时间</th><th>状态</th><th>模式</th><th>vLLM</th>
+          <th>模型</th><th>场景</th><th style="width:150px">操作</th></tr></thead>
+        <tbody id="benchRows"></tbody>
+      </table>
+    </div>
+  </section>
+
 </main>
 
 <!-- 详情弹窗 -->
@@ -428,6 +483,28 @@
       <div class="tabpane" id="pane-ov"></div>
       <div class="tabpane" id="pane-gpu" hidden></div>
       <div class="tabpane" id="pane-json" hidden></div>
+    </div>
+  </div>
+</div>
+
+<!-- 压测详情弹窗 -->
+<div class="modal-back" id="benchModal" onclick="if(event.target===this)closeBenchModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="mh-txt"><div class="ttl" id="bTitle">压测详情</div><div class="sub" id="bSub"></div></div>
+      <div class="tabs">
+        <button class="tab active" id="btabbtn-bo" onclick="benchTab('bo')">引擎档案</button>
+        <button class="tab" id="btabbtn-bs" onclick="benchTab('bs')">场景指标</button>
+        <button class="tab" id="btabbtn-bc" onclick="benchTab('bc')">曲线图</button>
+        <button class="tab" id="btabbtn-bj" onclick="benchTab('bj')">原始 JSON</button>
+      </div>
+      <button class="btn x" onclick="closeBenchModal()" title="关闭 (Esc)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabpane" id="bpane-bo"></div>
+      <div class="tabpane" id="bpane-bs" hidden></div>
+      <div class="tabpane" id="bpane-bc" hidden></div>
+      <div class="tabpane" id="bpane-bj" hidden></div>
     </div>
   </div>
 </div>
@@ -577,6 +654,7 @@ async function loadServers() {
   $('collectTarget').innerHTML = servers.map(s =>
     `<option value="${esc(s.alias)}">${esc(s.alias)}（${esc(s.mode)}）</option>`).join('')
     || '<option value="">（无已注册服务器）</option>';
+  $('benchTarget').innerHTML = $('collectTarget').innerHTML;
 }
 let histData = [];
 async function loadHistory() {
@@ -616,11 +694,12 @@ async function loadStats() {
   countUp($('stServers'), j.servers);
   countUp($('stCollections'), j.collections);
   countUp($('stGpus'), j.gpus_last);
+  countUp($('stBench'), j.bench_runs);
   const el = $('stLast');
   if (j.last_time === '-') { el.textContent = '–'; el.title = ''; }
   else { el.textContent = j.last_alias + ' · ' + relTime(j.last_time); el.title = j.last_time; }
 }
-function refreshAll() { loadAliases(); loadServers(); loadHistory(); loadStats(); }
+function refreshAll() { loadAliases(); loadServers(); loadHistory(); loadStats(); loadBench(); }
 
 /* ---------- 注册 ---------- */
 async function register() {
@@ -967,6 +1046,359 @@ async function delCollection(id) {
   refreshAll();
 }
 
+/* ---------- vLLM 基准测试 ---------- */
+let benchData = [], benchJobs = {}, benchLogText = '', benchTimer = null, curBench = null;
+
+async function loadBench() {
+  $('benchRows').innerHTML = skeletonRows(9);
+  const j = await api('/api/bench?limit=50');
+  benchData = j.runs || [];
+  benchJobs = j.jobs || {};
+  renderBench();
+  /* 有运行中任务时持续轮询日志 */
+  const running = Object.entries(benchJobs).filter(([, x]) => x.status === 'running');
+  if (running.length) {
+    if (!benchTimer) benchTimer = setInterval(pollBenchJob, 2000);
+    if (!$('benchOutWrap').hidden) pollBenchJob();
+  } else if (benchTimer) {
+    clearInterval(benchTimer); benchTimer = null;
+  }
+}
+function patchSummaryTag(pat) {
+  const p = pat || {};
+  if (p.mode === 'git') return 'git ' + (p.describe || '').slice(0, 18)
+    + (p.dirty ? '（dirty ' + p.n_changes + ' 处）' : '（干净）');
+  if (p.mode === 'wheel-record') return 'wheel RECORD ' + (p.checked_files || 0) + ' 文件'
+    + ((p.modified_files || []).length ? '，改动 ' + p.modified_files.length : '，一致');
+  return '-';
+}
+function renderBench() {
+  $('benchRows').innerHTML = benchData.map(r => {
+    const e = r.engine || {}, v = e.version || {};
+    const nCases = (r.summary || []).length;
+    return `<tr>
+      <td><a class="idlink" data-act="bview" data-id="${esc(r.id)}">${esc(r.id)}</a></td>
+      <td><b>${esc(r.alias)}</b></td>
+      <td class="muted" title="${esc(r.collected_at)}">${relTime(r.collected_at)}</td>
+      <td>${statusTag(r.status)}</td>
+      <td><span class="tag mode">${esc(e.mode || '-')}</span></td>
+      <td class="mono">${esc(v.vllm || '-')}</td>
+      <td class="mono" title="${esc(e.model_served || '')}">${esc(e.model_served || '-')}</td>
+      <td>${nCases || '-'}</td>
+      <td><div class="ops">
+        <button class="btn mini" data-act="bview" data-id="${esc(r.id)}">详情</button>
+        <button class="btn mini danger-ghost" data-act="bdel" data-id="${esc(r.id)}">删除</button>
+      </div></td>
+    </tr>`;
+  }).join('') || emptyRow(9, '暂无压测记录', '上方选择主机「开始压测」，或先 dry 看引擎档案');
+}
+async function pollBenchJob() {
+  const j = await api('/api/bench?limit=1');
+  benchJobs = j.jobs || {};
+  const entries = Object.entries(benchJobs);
+  const running = entries.filter(([, x]) => x.status === 'running');
+  const active = running[0] || entries[entries.length - 1];
+  if (active) {
+    const [, x] = active;
+    benchLogText = (x.log_tail || []).join('\n');
+    $('benchOutWrap').hidden = false;
+    $('benchOutput').textContent = benchLogText || '…';
+    $('benchOutput').scrollTop = $('benchOutput').scrollHeight;
+    const st = $('benchStatus');
+    if (x.status === 'running') {
+      st.className = 'status run';
+      st.textContent = '⏳ 压测进行中（' + x.alias + '），场景进度见下表…';
+    } else {
+      st.className = x.status === 'ok' ? 'status ok' : 'status err';
+      st.textContent = x.status === 'ok' ? '✓ 压测完成，详情见下表'
+        : '✗ 压测失败：' + (x.error || '未知错误');
+      if (benchTimer) { clearInterval(benchTimer); benchTimer = null; }
+      refreshAll();
+    }
+  }
+}
+async function benchRun() {
+  const alias = $('benchTarget').value;
+  if (!alias) { toast('无已注册服务器，请先注册', 'err'); return; }
+  const btn = $('benchBtn');
+  btn.disabled = true; btn.classList.add('loading');
+  $('benchStatus').className = 'status run';
+  $('benchStatus').textContent = '正在启动（发现 vLLM → 上传客户端 → 扫矩阵）…';
+  try {
+    const j = await api('/api/bench/run', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({alias, conc: $('benchConc').value, prefix: $('benchPrefix').value,
+                            unique: $('benchUnique').value, out_div: $('benchOutDiv').value,
+                            case_timeout: $('benchTimeout').value, dry: $('benchDry').checked})});
+    if (j.ok) {
+      toast('压测已启动 ' + j.rid + ($('benchDry').checked ? '（dry）' : ''), 'ok');
+      $('benchOutWrap').hidden = false;
+      $('benchOutput').textContent = '…';
+      if (!benchTimer) benchTimer = setInterval(pollBenchJob, 2000);
+      setTimeout(refreshAll, 800);
+    } else {
+      $('benchStatus').className = 'status err';
+      $('benchStatus').textContent = '✗ 启动失败：' + j.error;
+      toast('启动失败：' + j.error, 'err');
+    }
+  } catch (e) { toast('启动失败：' + e, 'err'); }
+  btn.disabled = false; btn.classList.remove('loading');
+}
+async function delBenchRun(id) {
+  if (!(await askConfirm('删除压测记录 ' + id + ' ？将连同其全部场景数据与轨迹文件一起删除，不可恢复。', '删除'))) return;
+  const j = await api('/api/bench/' + encodeURIComponent(id) + '/delete', {method:'POST'});
+  toast(j.ok ? '已删除 ' + id : j.error, j.ok ? 'ok' : 'err');
+  refreshAll();
+}
+function benchTab(name) {
+  ['bo','bs','bc','bj'].forEach(t => {
+    $('bpane-'+t).hidden = (t !== name);
+    $('btabbtn-'+t).classList.toggle('active', t === name);
+  });
+}
+function openBenchModal() { $('benchModal').classList.add('open'); }
+function closeBenchModal() { $('benchModal').classList.remove('open'); benchHideTip(); }
+function benchOverviewHtml(r) {
+  const e = r.engine || {}, v = e.version || {}, si = r.server_info || {};
+  const pat = e.patches || {}, inst = e.install || {};
+  let h = '<div class="ov-facts">'
+    + fact('主机', '<b>' + esc(r.alias) + '</b> <span class="faint">[' + esc((si.mode || '-')) + ']</span>')
+    + fact('开始时间', esc(r.started_at || r.collected_at))
+    + fact('状态', statusTag(r.status))
+    + fact('模式', '<b>' + esc(e.mode || '-') + '</b>' + (e.pid ? ' · PID ' + esc(e.pid) : '')
+             + (e.container ? ' · 容器 ' + esc(String(e.container).slice(0, 12)) : ''))
+    + fact('端口', e.container_port ? esc(e.port) + '（宿主）↔ ' + esc(e.container_port) + '（容器）' : esc(e.port))
+    + fact('/health', e.health_ok ? '<span class="tag ok">通过</span>' : '<span class="tag error">未通过</span>')
+    + fact('场景数', '<b>' + ((r.summary || []).length) + '</b>')
+    + '</div>';
+  h += '<div class="kv-grid">';
+  h += kvCard('版本', [['vLLM', v.vllm], ['torch', v.torch], ['CUDA', v.cuda]]);
+  h += kvCard('补丁 / 安装来源', [['检测方式', pat.mode || '-'],
+    ['git 描述', pat.describe], ['是否 dirty', pat.dirty == null ? null : (pat.dirty ? '是（' + pat.n_changes + ' 处修改）' : '否')],
+    ['RECORD 校验', pat.mode === 'wheel-record' ? (pat.checked_files || 0) + ' 文件'
+      + ((pat.modified_files || []).length ? '，被改动: ' + pat.modified_files.slice(0, 5).join(', ') : '，全部一致') : null],
+    ['direct_url', inst.direct_url ? JSON.stringify(inst.direct_url).slice(0, 120) : null],
+    ['镜像 RepoDigests', e.docker && e.docker.repo_digests ? String(e.docker.repo_digests).slice(0, 120) : null]]);
+  const ak = e.args_key || {};
+  h += '<div class="kv-card" style="grid-column:1/-1"><div class="kv-t">关键参数（白名单视图）</div>'
+    + (Object.keys(ak).length
+       ? '<div class="topo-chips">' + Object.keys(ak).sort().map(k =>
+           '<span class="topo-chip"><b>' + esc(k) + '</b>' + esc(ak[k] === true ? '✓' : ak[k]) + '</span>').join('') + '</div>'
+       : '<div class="faint" style="font-size:12px">无</div>') + '</div>';
+  if (e.cmdline_full) {
+    h += '<div class="kv-card" style="grid-column:1/-1"><div class="kv-t">完整启动命令（argv 原样）</div>'
+      + '<pre class="out" style="max-height:150px;white-space:pre-wrap">' + esc(e.cmdline_full) + '</pre></div>';
+  }
+  const env = e.env || {};
+  const envKeys = Object.keys(env);
+  if (envKeys.length) {
+    h += '<div class="kv-card" style="grid-column:1/-1"><div class="kv-t">关键环境变量（' + envKeys.length + '）</div>'
+      + envKeys.sort().map(k => '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(env[k]) + '</b></div>').join('') + '</div>';
+  }
+  const cands = e.candidates || [];
+  if (cands.length > 1) {
+    h += '<div class="kv-card" style="grid-column:1/-1"><div class="kv-t">发现的候选实例（' + cands.length + '）</div>'
+      + cands.map(c => '<div class="kv"><span>' + esc(c.kind) + (c.pid ? ' PID ' + c.pid : '')
+        + (c.container ? ' ' + String(c.container).slice(0, 12) : '') + (c.port ? ' 端口 ' + c.port : '')
+        + (c.health_ok ? ' ✓health' : '') + '</span><b class="mono" style="max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
+        + esc((c.cmdline_full || '').slice(0, 110)) + '</b></div>').join('') + '</div>';
+  }
+  h += '</div>';
+  if (r.error) h += '<div class="err-box"><b>错误</b>' + esc(r.error) + '</div>';
+  return h;
+}
+function fmtDur(s) { return s == null ? '-' : (Number(s) >= 100 ? Math.round(Number(s)) : Number(s).toFixed(1)) + 's'; }
+function fmtN(v, d) { const n = Number(v); return isNaN(n) ? '-' : n.toFixed(d == null ? 1 : d); }
+function fmtS(v) { return v == null ? '-' : fmtN(v / 1000, 2); }   // ms -> s（TTFT 展示口径，库内仍 ms）
+function benchChartsHtml(r) {
+  const rows = r.summary || [];
+  if (!rows.length) return '<div class="faint">无场景数据（dry 或失败），无曲线图</div>';
+  const chart = (metric, title) =>
+    '<div class="kv-card" style="grid-column:1/-1"><div class="kv-t">' + esc(title) + '</div>'
+    + '<div class="chart-box" data-metric="' + metric + '" style="max-width:820px;margin:0 auto">'
+    + '<div class="faint" style="text-align:center;padding:28px 0">曲线加载中…</div></div></div>';
+  return '<div class="alias-line">横轴 = 并发 N；每个新增前缀档一对曲线（实线 = 平均，虚线 = p95 慢尾：TTFT = 95% 请求不高于该延迟，速度 = 95% 请求不低于该速度）；'
+    + 'TTFT 以秒展示（库内 ms）；prefill 速度只算扣除前缀缓存命中的新增部分且含排队，decode 速度 = 单流解码速度；<b>鼠标悬停数据点可查看该场景详细数据</b></div>'
+    + '<div class="kv-grid">'
+    + chart('ttft', 'TTFT（s）× 并发 —— 越低越好')
+    + chart('prefill', 'prefill 速度（tok/s）× 并发 —— 单请求新增（扣除前缀缓存命中）/ ttft')
+    + chart('decode', 'decode 速度（tok/s）× 并发 —— 单请求 completion_tokens / decode 时长')
+    + '</div>';
+}
+
+/* ---------- 曲线图交互：SVG 内联 + 数据点悬停显示场景详情 ---------- */
+let benchTipEl = null;
+function benchTip() {
+  if (!benchTipEl) {
+    benchTipEl = document.createElement('div');
+    benchTipEl.id = 'benchTip';
+    document.body.appendChild(benchTipEl);
+  }
+  return benchTipEl;
+}
+function benchHideTip() { if (benchTipEl) benchTipEl.classList.remove('show'); }
+function benchCaseAt(conc, uniq) {
+  const rows = (curBench && (curBench.summary || [])) || [];
+  const s = rows.find(x => Number(x.conc) === Number(conc)
+                       && Number(x.unique_tokens) === Number(uniq));
+  if (s) return s;
+  const cs = (curBench && curBench.cases) || [];   /* 兜底：直接从 cases 找 */
+  const c = cs.find(x => Number((x.scenario || {}).conc) === Number(conc)
+                      && Number((x.scenario || {}).unique_tokens) === Number(uniq));
+  return c ? Object.assign({case_key: c.case_key, conc: Number(conc),
+                            unique_tokens: Number(uniq), status: c.status},
+                           c.scenario || {}) : null;
+}
+function benchTipHtml(s, conc, uniq, stat, value, unit) {
+  const line = (k, v) => '<div class="bt-r"><span>' + esc(k) + '</span><b>' + v + '</b></div>';
+  let h = '<div class="bt-t">并发 ' + esc(conc) + ' · 新增 ' + esc(uniq) + ' · ' + esc(stat)
+    + ' = ' + esc(fmtN(value, 2)) + ' ' + esc(unit) + '</div>';
+  if (!s) return h + '<div class="faint">无该场景详细数据（失败或记录缺失）</div>';
+  h += line('场景', esc(s.case_key || '-'));
+  h += line('请求', esc(s.completed != null ? s.completed : '-') + '/' + esc(s.num)
+    + (s.failed ? '（失败 ' + esc(s.failed) + '）' : '') + ' · ' + esc(s.status || '-'));
+  h += line('时长 / 吞吐', fmtDur(s.duration_s) + ' · ' + fmtN(s.req_throughput, 2)
+    + ' req/s · ' + fmtN(s.output_tok_per_s, 0) + ' tok/s');
+  h += line('TTFT', 'avg ' + fmtS(s.ttft_avg) + 's · p50 ' + fmtS(s.ttft_p50)
+    + 's · p95 ' + fmtS(s.ttft_p95) + 's · p99 ' + fmtS(s.ttft_p99) + 's');
+  h += line('prefill 新增速度', 'avg ' + fmtN(s.prefill_tps_avg, 0)
+    + ' · p95 ' + fmtN(s.prefill_tps_p95, 0) + ' tok/s');
+  h += line('decode 速度', 'avg ' + fmtN(s.decode_tps_avg, 1)
+    + ' · p95 ' + fmtN(s.decode_tps_p95, 1) + ' tok/s');
+  if (s.itl_p50 != null) h += line('ITL p50', fmtN(s.itl_p50, 1) + ' ms');
+  if (s.cache_hit_rate != null) {
+    h += line('前缀缓存命中', '<b>' + (s.cache_hit_rate * 100).toFixed(1) + '%</b>');
+  }
+  return h;
+}
+function benchPtMove(ev) {
+  const tip = benchTip();
+  const pad = 14;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  const rect = tip.getBoundingClientRect();
+  if (x + rect.width > window.innerWidth - 8) x = ev.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = ev.clientY - rect.height - pad;
+  tip.style.left = Math.max(4, x) + 'px';
+  tip.style.top = Math.max(4, y) + 'px';
+}
+function benchPtEnter(ev) {
+  const g = ev.currentTarget;
+  const dot = g.querySelector('.pt-dot');
+  if (dot) dot.setAttribute('r', '5.2');
+  const d = g.dataset;
+  const tip = benchTip();
+  tip.innerHTML = benchTipHtml(benchCaseAt(d.conc, d.unique), d.conc, d.unique,
+                               d.stat, d.value, d.unit || '');
+  tip.classList.add('show');
+  benchPtMove(ev);
+}
+function benchPtLeave(ev) {
+  const dot = ev.currentTarget.querySelector('.pt-dot');
+  if (dot) dot.setAttribute('r', '3.4');
+  benchHideTip();
+}
+async function initBenchCharts(r) {
+  const boxes = document.querySelectorAll('#bpane-bc .chart-box');
+  for (const box of boxes) {
+    const metric = box.dataset.metric;
+    try {
+      const resp = await fetch('/api/bench/' + encodeURIComponent(r.id)
+                               + '/chart/' + metric);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      box.innerHTML = await resp.text();   /* 内联 SVG（<img> 不支持交互） */
+      box.querySelectorAll('g.pt').forEach(g => {
+        g.addEventListener('mouseenter', benchPtEnter);
+        g.addEventListener('mousemove', benchPtMove);
+        g.addEventListener('mouseleave', benchPtLeave);
+      });
+    } catch (e) {
+      box.innerHTML = '<div class="err-box">曲线加载失败：' + esc(String(e)) + '</div>';
+    }
+  }
+}
+function benchSummaryHtml(r) {
+  const rows = r.summary || [];
+  if (!rows.length) return '<div class="faint">无场景数据（dry 或失败）</div>';
+  let h = '<div class="tbl-wrap" style="max-height:520px"><table><thead><tr>'
+    + '<th>场景</th><th>并发</th><th>共享</th><th>新增</th><th>out</th><th>num</th><th>时长</th>'
+    + '<th>req/s</th><th>out tok/s</th><th>TTFT avg s</th><th>TTFT p95 s</th>'
+    + '<th>prefill新增 tok/s</th><th>decode avg</th><th>decode p95</th>'
+    + '<th>命中率</th><th>状态</th><th>轨迹</th></tr></thead><tbody>'
+    + rows.map(s => {
+        const c = (r.cases || []).find(x => x.case_key === s.case_key) || {};
+        const gs = c.gpu_samples || [];
+        const pmax = gs.length ? Math.max(...gs.map(g => Number(g.power_w) || 0)) : null;
+        const hasTrace = !!c.raw_file;
+        return '<tr>'
+          + '<td class="mono">' + esc(s.case_key) + '</td>'
+          + '<td>' + esc(s.conc) + '</td>'
+          + '<td class="mono">' + esc(s.prefix_tokens) + '</td>'
+          + '<td class="mono">' + esc(s.unique_tokens) + '</td>'
+          + '<td class="mono">' + esc(s.out_tokens) + '</td><td>' + esc(s.num) + '</td>'
+          + '<td>' + fmtDur(s.duration_s) + '</td>'
+          + '<td>' + fmtN(s.req_throughput, 2) + '</td>'
+          + '<td><b>' + fmtN(s.output_tok_per_s, 0) + '</b></td>'
+          + '<td>' + fmtS(s.ttft_avg) + '</td><td>' + fmtS(s.ttft_p95) + '</td>'
+          + '<td>' + fmtN(s.prefill_tps_avg, 0) + '</td>'
+          + '<td>' + fmtN(s.decode_tps_avg, 1) + '</td><td>' + fmtN(s.decode_tps_p95, 1) + '</td>'
+          + '<td>' + (s.cache_hit_rate == null ? '-' : '<b>' + (s.cache_hit_rate * 100).toFixed(1) + '%</b>') + '</td>'
+          + '<td>' + statusTag(s.status) + '</td>'
+          + '<td>' + (hasTrace ? '<button class="btn mini ghost" onclick="viewTrace(\'' + esc(r.id) + '\',\'' + esc(s.case_key) + '\',this)">查看</button>'
+                              : '<span class="faint">-</span>')
+               + (pmax != null ? '<div class="faint" style="font-size:10.5px" title="GPU 功耗峰值">峰值 ' + Math.round(pmax) + 'W</div>' : '')
+          + '</td></tr>';
+      }).join('')
+    + '</tbody></table></div>';
+  const errs = rows.filter(s => s.status === 'error');
+  if (errs.length) h += '<div class="err-box"><b>失败场景（' + errs.length + '）</b><ul>'
+    + errs.map(s => '<li>' + esc(s.case_key) + ': ' + esc((r.cases.find(x => x.case_key === s.case_key) || {}).metrics?.error || '-') + '</li>').join('') + '</ul></div>';
+  h += '<div id="traceBox"></div>';
+  return h;
+}
+async function viewTrace(rid, caseKey, btn) {
+  const box = $('traceBox');
+  if (btn) { btn.textContent = '加载中…'; }
+  const j = await api('/api/bench/' + encodeURIComponent(rid) + '/trace/' + encodeURIComponent(caseKey));
+  if (!j.ok) { box.innerHTML = '<div class="err-box">' + esc(j.error) + '</div>'; return; }
+  const rows = j.lines.map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);
+  let stat = '';
+  if (rows.length) {
+    const ttfts = rows.map(x => x.ttft_ms).filter(v => v != null).sort((a, b) => a - b);
+    const e2es = rows.map(x => x.e2e_ms).filter(v => v != null).sort((a, b) => a - b);
+    const q = (arr, p) => arr.length ? arr[Math.min(arr.length - 1, Math.floor(arr.length * p))] : null;
+    stat = '<div class="alias-line">共 ' + j.total + ' 行请求'
+      + ' · TTFT p50 ' + fmtS(q(ttfts, .5)) + 's / p99 ' + fmtS(q(ttfts, .99)) + 's'
+      + ' · E2E p50 ' + fmtN(q(e2es, .5), 0) + 'ms / max ' + fmtN(e2es[e2es.length - 1], 0) + 'ms'
+      + (j.truncated ? ' · 仅显示前 ' + j.lines.length + ' 行' : '') + '</div>';
+  }
+  box.innerHTML = '<div class="sub-t">轨迹 · ' + esc(caseKey) + '</div>' + stat
+    + '<pre class="out" style="max-height:320px">' + esc(j.lines.join('\n')) + '</pre>';
+  box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+async function showBench(id) {
+  openBenchModal();
+  $('bTitle').textContent = '压测详情 · ' + id;
+  $('bSub').textContent = '加载中…';
+  ['bo','bs','bc','bj'].forEach(t => $('bpane-' + t).innerHTML = '');
+  benchTab('bo');
+  const j = await api('/api/bench/' + encodeURIComponent(id));
+  if (!j.ok) {
+    $('bpane-bo').innerHTML = '<div class="err-box">' + esc(j.error) + '</div>';
+    $('bSub').textContent = '';
+    return;
+  }
+  const r = j.run, e = r.engine || {};
+  curBench = r;
+  $('bSub').textContent = r.alias + ' · ' + (r.started_at || r.collected_at) + ' · 状态 ' + r.status
+    + (e.version && e.version.vllm ? ' · vllm ' + e.version.vllm : '');
+  $('bpane-bo').innerHTML = benchOverviewHtml(r);
+  $('bpane-bs').innerHTML = benchSummaryHtml(r);
+  $('bpane-bc').innerHTML = benchChartsHtml(r);
+  initBenchCharts(r);   /* 异步内联 SVG + 绑定数据点悬停 */
+  $('bpane-bj').innerHTML = '<div class="out-head"><span>run 记录（含引擎档案 / 矩阵 / 场景指标 / GPU 采样）</span>'
+    + '<button class="btn mini ghost" onclick="copyText(JSON.stringify(curBench,null,2),this)">复制</button></div>'
+    + '<pre class="out" style="max-height:60vh">' + jsonHtml(r) + '</pre>';
+}
+
 /* ---------- 事件绑定 ---------- */
 $('serverRows').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
@@ -980,6 +1412,12 @@ $('historyRows').addEventListener('click', e => {
   if (b.dataset.act === 'view') showDetail(b.dataset.id);
   else if (b.dataset.act === 'del') delCollection(b.dataset.id);
 });
+$('benchRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'bview') showBench(b.dataset.id);
+  else if (b.dataset.act === 'bdel') delBenchRun(b.dataset.id);
+});
 $('aliasText').addEventListener('click', e => {
   const c = e.target.closest('.alias-chip');
   if (c) { $('aliasInput').value = c.dataset.alias; $('aliasInput').focus(); }
@@ -990,6 +1428,7 @@ $('pwdInput').addEventListener('keydown', e => { if (e.key === 'Enter') register
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if ($('confirmBack').classList.contains('open')) { cfDone(false); return; }
+  if ($('benchModal').classList.contains('open')) { closeBenchModal(); return; }
   closeModal();
 });
 

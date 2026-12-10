@@ -32,18 +32,24 @@ ctypes 直调驱动自带 libcuda + 内嵌 PTX float4 拷贝核（驱动 JIT）�
 infer-sota/
 ├── config/
 │   └── ssh_config.example  # SSH 配置模板（复制为 config/ssh_config 后填入自己的服务器）
-├── collector/             # 采集核心包
+├── collector/             # GPU 采集核心包
 │   ├── sshcfg.py          #   ssh 配置解析
 │   ├── runners.py         #   执行通道：本地 / 系统 ssh / paramiko(密码)
 │   ├── nvidia.py          #   nvidia-smi 命令与解析
 │   ├── gpu_probe_cuda.py  #   带宽探针：CUDA Driver API 直测（单文件零依赖，首选）
 │   ├── probe.py           #   探针编排 + torch 兜底探针（上传远端运行后即删）
-│   ├── storage.py         #   SQLite 存储（servers/collections/gpu_records）
+│   ├── storage.py         #   SQLite 存储（servers/collections/gpu_records/bench_*）
 │   └── service.py         #   注册/采集/展示编排
+├── benchmark/             # vLLM 基准测试包（独立于 collector，设计见 BENCHMARK.md）
+│   ├── discovery.py       #   vLLM 实例发现 + 引擎档案（参数/版本/补丁）
+│   ├── matrix.py          #   场景矩阵（128k 共享前缀 × 新增前缀 2k/4.5k × 并发 8~128）
+│   ├── bench_client.py    #   压测客户端（目标机本机运行；TTFT/ITL/速度逐请求记录）
+│   ├── charts.py          #   曲线图（纯 Python SVG：TTFT / prefill / decode 速度）
+│   └── runner.py          #   编排：发现 → 矩阵 → 压测 → 落库
 ├── cli.py                 # 交互一：命令行交互入口
 ├── webapp.py              # 交互二：本地 Web 控制台
 ├── templates/index.html   #   Web 页面
-├── data/                  # 运行时生成：gpu_collect.db（SQLite）+ 探针临时目录
+├── data/                  # 运行时生成：gpu_collect.db（SQLite）+ 探针/轨迹目录
 ├── requirements.txt
 └── README.md
 ```
@@ -92,6 +98,22 @@ python webapp.py --port 5000        # 或在 cli 交互中输入 web
 - 每卡参数同时展开到 `gpu_records` 表（collection_id + gpu_index 主键），便于后续按卡统计；
 - 服务器注册表 `servers`（别名、地址、端口、用户、状态、机器信息、最近采集时间）。
 - 密码认证的服务器：`register gpu8 --password`（交互输入，密码**不落盘**，collect 时同参传入）。
+- benchmark 记录在 `bench_runs` / `bench_cases` 表，每请求轨迹 JSONL 落 `data/bench/<run_id>/`。
+
+## Benchmark（benchmark/）
+
+对**运行中的 vLLM 服务**做在线压测（设计文档 [BENCHMARK.md](benchmark/BENCHMARK.md)）：
+
+```powershell
+python cli.py bench gpu8                # 默认矩阵：128k 共享前缀 + 新增前缀 2k/4.5k × 并发 8~128
+python cli.py bench gpu8 --dry          # 只发现 vLLM、打印引擎档案与矩阵，不压测
+python cli.py bench gpu8 --conc 16,64 --unique 2048   # 覆盖矩阵维度
+python cli.py bench-list / bench-show <runID> / bench-del <runID>
+```
+
+场景 = 128k 共享前缀（预热建缓存）+ 新增前缀 2k/4.5k，输出 = 新增输入 × 1/4；
+每场景采集 TTFT / prefill 速度 / decode 速度三类曲线（平均 + p95），
+Web 控制台「压测详情 → 曲线图」查看（SVG，零依赖）。
 
 ## SSH 配置说明
 

@@ -61,8 +61,26 @@ HELP = """命令:
   history [别名] [条数]       采集历史列表
   delete <采集ID>             删除某次采集数据
   delete-server <别名>        注销服务器（连同其采集数据）
+  bench <别名> [选项]         对该机运行中的 vLLM 做基准测试（见下）
+  bench-list [别名]           benchmark 历史列表
+  bench-show <runID>          展示某次 benchmark（引擎档案 + 场景指标 + 曲线图）
+  bench-del <runID>           删除某次 benchmark（含轨迹文件）
   web [端口]                  启动本地 Web 控制台（默认 5000，Ctrl+C 退出）
   quit / exit                 退出
+
+bench 选项:
+  --conc 8,16,32,64,96,128   并发列表（默认全部六档）
+  --prefix 131072            共享前缀 token 数（默认 131072 = 128k，预热建立缓存）
+  --unique 2048,4608         新增前缀列表（默认 2048 与 4608 = 2k 与 4.5k）
+  --out-div 4                输出 = 新增输入 ÷ 该值（默认 4，即输出为新增输入的 1/4）
+  --num N                    每场景请求数（默认 clamp(2×并发, 32, 128)）
+  --case-timeout N           单场景超时上限秒（默认启发式 ≤5400）
+  --dry                      只发现 vLLM 并打印引擎档案与场景矩阵，不压测
+说明: 场景 = 128k 共享前缀（预热后缓存命中）+ 新增前缀 2k/4.5k，输出=新增输入×1/4，
+      并发 8~128（自动 ≤ 引擎 max-num-seqs）；采集 TTFT / prefill 速度 / decode 速度三类曲线（平均+p95），
+      Web 控制台「压测详情 → 曲线图」查看。自动发现 native/docker 运行中的
+      vLLM（单机单实例约定），记录启动参数、版本与补丁；客户端在目标机本机
+      回环压测，逐请求轨迹存 data/bench/。
 
 说明: 启动时自动把 config/ssh_config 里的主机补注册到本地库（无需每次手动
       register）；只有 config 文件被删除时才需要手动注册。
@@ -194,6 +212,149 @@ class Cli:
         ok = self.svc.delete_server(args[0])
         print("[ok] 已注销 %s（含其采集数据）" % args[0] if ok else "[x] 未注册: %s" % args[0])
 
+    # ---------- benchmark ----------
+    def _bench_opts(self, args):
+        o = {"conc": None, "prefix": None, "unique": None, "out_div": None,
+             "num": None, "case_timeout": None, "dry": False}
+        rest = list(args)
+        while rest:
+            tok = rest.pop(0)
+            if tok == "--dry":
+                o["dry"] = True
+            elif tok == "--conc" and rest:
+                o["conc"] = [int(x) for x in rest.pop(0).split(",") if x.strip()]
+            elif tok == "--prefix" and rest:
+                o["prefix"] = int(rest.pop(0))
+            elif tok == "--unique" and rest:
+                o["unique"] = [int(x) for x in rest.pop(0).split(",") if x.strip()]
+            elif tok == "--out-div" and rest:
+                o["out_div"] = int(rest.pop(0))
+            elif tok == "--num" and rest:
+                o["num"] = int(rest.pop(0))
+            elif tok in ("--case-timeout", "--timeout") and rest:
+                o["case_timeout"] = int(rest.pop(0))
+            else:
+                o.setdefault("alias", tok)
+        return o
+
+    def cmd_bench(self, args):
+        o = self._bench_opts(args)
+        alias = o.get("alias")
+        if not alias:
+            alias = self._pick_server()
+            if not alias:
+                return
+        from benchmark import runner as bench_runner
+        try:
+            run = bench_runner.run_benchmark(
+                self.svc, alias, conc=o["conc"], prefix_tokens=o["prefix"],
+                unique_tokens=o["unique"], out_div=o["out_div"],
+                num_override=o["num"], case_timeout_cap=o["case_timeout"],
+                dry=o["dry"])
+        except KeyError as e:
+            print("[x] %s" % e.args[0])
+            return
+        except (ConnectionError, RuntimeError) as e:
+            print("[x] %s" % e)
+            return
+        self._print_bench_run(run)
+
+    def cmd_bench_list(self, args):
+        alias = args[0] if args and not args[0].isdigit() else None
+        limit = 10
+        for tok in args:
+            if tok.isdigit():
+                limit = int(tok)
+        rows = self.svc.store.list_bench_runs(alias=alias, limit=limit)
+        if not rows:
+            print("（暂无 benchmark 记录）")
+            return
+        eng0 = (rows[0].get("engine") or {})
+        table = [[r["id"], r["alias"], r["collected_at"], r["status"],
+                  (eng0.get("mode") or "-"),
+                  (eng0.get("version") or {}).get("vllm") or "-",
+                  len(r.get("summary") or []),
+                  _bench_score(r)] for r in rows]
+        print(_table(["runID", "主机", "时间", "状态", "模式", "vllm", "场景数", "out tok/s(最大)"], table))
+
+    def cmd_bench_show(self, args):
+        rid = args[0] if args else None
+        if not rid:
+            rows = self.svc.store.list_bench_runs(limit=1)
+            if not rows:
+                print("（暂无 benchmark 记录）")
+                return
+            rid = rows[0]["id"]
+        run = self.svc.store.get_bench_run(rid, with_cases=True)
+        if not run:
+            print("[x] 记录不存在: %s" % rid)
+            return
+        self._print_bench_run(run, with_cases=True)
+
+    def cmd_bench_del(self, args):
+        if not args:
+            print("用法: bench-del <runID>（bench-list 可查）")
+            return
+        rid = args[0]
+        if not self.svc.store.delete_bench_run(rid):
+            print("[x] 记录不存在: %s" % rid)
+            return
+        import shutil
+        raw_dir = os.path.join(os.path.dirname(os.path.abspath(self.svc.db_path)),
+                               "bench", rid)
+        shutil.rmtree(raw_dir, ignore_errors=True)
+        print("[ok] 已删除 %s（含场景数据与轨迹目录）" % rid)
+
+    def _print_bench_run(self, run, with_cases=False):
+        eng = run.get("engine") or {}
+        print("benchmark run : %s（%s，状态 %s）" % (run["id"], run.get("collected_at"), run.get("status")))
+        print("主机          : %s [%s]" % (run.get("alias"), (run.get("server_info") or {}).get("mode")))
+        print("引擎          : %s 模式 | 端口 %s | /health %s" % (
+            eng.get("mode"), eng.get("port"), "通过" if eng.get("health_ok") else "未验证"))
+        print("模型          : %s" % (eng.get("model_served") or "-"))
+        ver = eng.get("version") or {}
+        print("版本          : vllm %s | torch %s | cuda %s" % (
+            ver.get("vllm") or "-", ver.get("torch") or "-", ver.get("cuda") or "-"))
+        pat = eng.get("patches") or {}
+        if pat.get("mode") == "git":
+            print("补丁          : git %s %s" % (pat.get("describe") or "-",
+                                                "（dirty，%s 处修改，diff 已存档）" % pat.get("n_changes")
+                                                if pat.get("dirty") else "（干净）"))
+        elif pat.get("mode") == "wheel-record":
+            mod = pat.get("modified_files") or []
+            print("补丁          : wheel RECORD 校验 %d 文件，%s" % (
+                pat.get("checked_files") or 0,
+                "被改动: %s" % ", ".join(mod[:5]) + ("..." if len(mod) > 5 else "") if mod else "全部一致"))
+        ak = eng.get("args_key") or {}
+        if ak:
+            items = ["%s=%s" % (k, v) for k, v in sorted(ak.items()) if v is not True]
+            items += [k for k, v in sorted(ak.items()) if v is True]
+            print("关键参数      : %s" % (" ".join(items) if items else "-"))
+        if eng.get("cmdline_full"):
+            print("启动命令      : %s" % eng["cmdline_full"][:300])
+        summary = run.get("summary") or []
+        if summary:
+            print("-" * 100)
+            print(_table(
+                ["场景", "并发", "共享", "新增", "out", "num", "时长s", "req/s", "out tok/s",
+                 "TTFT avg s", "TTFT p95 s", "prefill新增 tok/s", "decode avg", "decode p95", "命中率"],
+                [[s["case_key"], s["conc"], s.get("prefix_tokens"), s.get("unique_tokens"),
+                  s["out_tokens"], s["num"], _f(s.get("duration_s")), _f(s.get("req_throughput")),
+                  _f(s.get("output_tok_per_s")),
+                  _f(s["ttft_avg"] / 1000.0 if s.get("ttft_avg") is not None else None),
+                  _f(s["ttft_p95"] / 1000.0 if s.get("ttft_p95") is not None else None),
+                  _f(s.get("prefill_tps_avg")), _f(s.get("decode_tps_avg")),
+                  _f(s.get("decode_tps_p95")),
+                  ("%s%%" % round(s["cache_hit_rate"] * 100, 1))
+                  if s.get("cache_hit_rate") is not None else "-"] for s in summary]))
+        if with_cases:
+            cases = run.get("cases") or []
+            traces = [c for c in cases if c.get("raw_file")]
+            if traces:
+                print("轨迹文件      : %d 个（%s ...）" % (len(traces), traces[0]["raw_file"]))
+        if run.get("error"):
+            print("错误          : %s" % run["error"])
+
     def cmd_web(self, args):
         port = 5000
         for tok in args:
@@ -288,10 +449,32 @@ class Cli:
                 self.cmd_delete(args)
             elif cmd == "delete-server":
                 self.cmd_delete_server(args)
+            elif cmd == "bench":
+                self.cmd_bench(args)
+            elif cmd in ("bench-list", "benchlist"):
+                self.cmd_bench_list(args)
+            elif cmd in ("bench-show", "benchshow"):
+                self.cmd_bench_show(args)
+            elif cmd in ("bench-del", "benchdelete"):
+                self.cmd_bench_del(args)
             elif cmd == "web":
                 self.cmd_web(args)
             else:
                 print("未知命令: %s（help 查看命令）" % cmd)
+
+
+def _f(v):
+    if v is None:
+        return "-"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def _bench_score(run) -> str:
+    vals = [s.get("output_tok_per_s") for s in (run.get("summary") or [])
+            if s.get("output_tok_per_s")]
+    return _f(max(vals)) if vals else "-"
 
 
 def _table(headers, rows) -> str:
@@ -343,6 +526,14 @@ def build_parser():
     p.add_argument("collection_id")
     p = sub.add_parser("delete-server", help="注销服务器")
     p.add_argument("alias")
+    p = sub.add_parser("bench", help="对运行中的 vLLM 做基准测试（--dry 只看发现结果）")
+    p.add_argument("opts", nargs=argparse.REMAINDER, help="别名与 bench 选项")
+    p = sub.add_parser("bench-list", help="benchmark 历史列表")
+    p.add_argument("args", nargs="*")
+    p = sub.add_parser("bench-show", help="展示某次 benchmark 详情")
+    p.add_argument("run_id", nargs="?")
+    p = sub.add_parser("bench-del", help="删除某次 benchmark（含轨迹文件）")
+    p.add_argument("run_id")
     p = sub.add_parser("serve", help="启动 Web 控制台")
     p.add_argument("--port", type=int, default=5000)
     return ap
@@ -374,6 +565,14 @@ def main(argv=None):
         cli.cmd_delete([ns.collection_id])
     elif ns.cmd == "delete-server":
         cli.cmd_delete_server([ns.alias])
+    elif ns.cmd == "bench":
+        cli.cmd_bench(ns.opts)
+    elif ns.cmd == "bench-list":
+        cli.cmd_bench_list(ns.args)
+    elif ns.cmd == "bench-show":
+        cli.cmd_bench_show([ns.run_id] if ns.run_id else [])
+    elif ns.cmd == "bench-del":
+        cli.cmd_bench_del([ns.run_id])
     elif ns.cmd == "serve":
         cli.cmd_web([str(ns.port)])
     return 0

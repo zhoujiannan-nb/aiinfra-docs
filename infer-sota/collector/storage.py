@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SQLite 存储：servers / collections / gpu_records 三张表。"""
+"""SQLite 存储：servers / collections / gpu_records / bench_runs / bench_cases。"""
 import json
 import os
 import sqlite3
@@ -50,6 +50,36 @@ CREATE TABLE IF NOT EXISTS gpu_records (
     compute_cap TEXT,
     PRIMARY KEY (collection_id, gpu_index),
     FOREIGN KEY (collection_id) REFERENCES collections(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS bench_runs (
+    id           TEXT PRIMARY KEY,             -- B+yyyymmddHHMMSSmmm
+    alias        TEXT NOT NULL,
+    collected_at TEXT NOT NULL,
+    status       TEXT DEFAULT 'running',       -- running | ok | partial | error | dry
+    engine       TEXT DEFAULT '{}',            -- vLLM 引擎档案（argv/白名单参数/版本/补丁/端口）
+    server_info  TEXT DEFAULT '{}',
+    matrix       TEXT DEFAULT '{}',
+    summary      TEXT DEFAULT '[]',            -- 各场景关键指标列表
+    error        TEXT,
+    started_at   TEXT DEFAULT '',
+    finished_at  TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_bench_runs_alias ON bench_runs(alias, collected_at DESC);
+
+CREATE TABLE IF NOT EXISTS bench_cases (
+    run_id       TEXT NOT NULL,
+    case_key     TEXT NOT NULL,                -- 如 p131072_u2048_c32（共享前缀_新增前缀_并发）
+    scenario     TEXT NOT NULL,                -- 场景定义 JSON
+    metrics      TEXT DEFAULT '{}',            -- 客户端汇总指标 JSON
+    gpu_samples  TEXT DEFAULT '[]',            -- GPU 采样（默认 2s 间隔，降采样后）
+    metrics_snap TEXT DEFAULT '{}',            -- /metrics 差分等
+    status       TEXT DEFAULT 'ok',
+    duration_s   REAL,
+    started_at   TEXT DEFAULT '',
+    raw_file     TEXT DEFAULT '',              -- 每请求轨迹 JSONL 路径
+    PRIMARY KEY (run_id, case_key),
+    FOREIGN KEY (run_id) REFERENCES bench_runs(id) ON DELETE CASCADE
 );
 """
 
@@ -218,17 +248,115 @@ class Store:
             self._conn.commit()
         return cur.rowcount > 0
 
+    # ---------------- bench ----------------
+    @staticmethod
+    def _bench_run_row(row) -> dict:
+        d = dict(row)
+        for col, default in (("engine", "{}"), ("server_info", "{}"),
+                             ("matrix", "{}"), ("summary", "[]")):
+            try:
+                d[col] = json.loads(d.get(col) or default)
+            except ValueError:
+                d[col] = json.loads(default)
+        return d
+
+    def has_bench_run(self, rid) -> bool:
+        with self._lock:
+            row = self._conn.execute("SELECT 1 FROM bench_runs WHERE id=?", (rid,)).fetchone()
+        return row is not None
+
+    def save_bench_run(self, run_row: dict):
+        with self._lock:
+            self._conn.execute(
+                """INSERT INTO bench_runs(id, alias, collected_at, status, engine,
+                                          server_info, matrix, summary, error,
+                                          started_at, finished_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET
+                       status=excluded.status, engine=excluded.engine,
+                       matrix=excluded.matrix, summary=excluded.summary,
+                       error=excluded.error, started_at=excluded.started_at,
+                       finished_at=excluded.finished_at""",
+                (run_row["id"], run_row["alias"], run_row["collected_at"],
+                 run_row.get("status") or "running",
+                 json.dumps(run_row.get("engine") or {}, ensure_ascii=False),
+                 json.dumps(run_row.get("server_info") or {}, ensure_ascii=False),
+                 json.dumps(run_row.get("matrix") or {}, ensure_ascii=False),
+                 json.dumps(run_row.get("summary") or [], ensure_ascii=False),
+                 run_row.get("error"),
+                 run_row.get("started_at") or "", run_row.get("finished_at") or ""))
+            self._conn.commit()
+
+    def list_bench_runs(self, alias=None, limit=20) -> list:
+        q = ("SELECT id, alias, collected_at, status, engine, summary, error,"
+             " started_at, finished_at FROM bench_runs")
+        args = []
+        if alias:
+            q += " WHERE alias=?"
+            args.append(alias)
+        q += " ORDER BY id DESC LIMIT ?"
+        args.append(int(limit))
+        with self._lock:
+            rows = self._conn.execute(q, args).fetchall()
+        return [self._bench_run_row(r) for r in rows]
+
+    def get_bench_run(self, rid, with_cases=False):
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM bench_runs WHERE id=?", (rid,)).fetchone()
+            if row is None:
+                return None
+            d = self._bench_run_row(row)
+            if with_cases:
+                crows = self._conn.execute(
+                    "SELECT * FROM bench_cases WHERE run_id=? ORDER BY case_key",
+                    (rid,)).fetchall()
+                cases = []
+                for cr in crows:
+                    c = dict(cr)
+                    for col, default in (("scenario", "{}"), ("metrics", "{}"),
+                                         ("gpu_samples", "[]"), ("metrics_snap", "{}")):
+                        try:
+                            c[col] = json.loads(c.get(col) or default)
+                        except ValueError:
+                            c[col] = json.loads(default)
+                    cases.append(c)
+                d["cases"] = cases
+        return d
+
+    def delete_bench_run(self, rid) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM bench_runs WHERE id=?", (rid,))
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    def save_bench_case(self, case_row: dict):
+        with self._lock:
+            self._conn.execute(
+                """INSERT OR REPLACE INTO bench_cases(run_id, case_key, scenario,
+                       metrics, gpu_samples, metrics_snap, status, duration_s,
+                       started_at, raw_file)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (case_row["run_id"], case_row["case_key"],
+                 json.dumps(case_row.get("scenario") or {}, ensure_ascii=False),
+                 json.dumps(case_row.get("metrics") or {}, ensure_ascii=False),
+                 json.dumps(case_row.get("gpu_samples") or [], ensure_ascii=False),
+                 json.dumps(case_row.get("metrics_snap") or {}, ensure_ascii=False),
+                 case_row.get("status") or "ok", case_row.get("duration_s"),
+                 case_row.get("started_at") or "", case_row.get("raw_file") or ""))
+            self._conn.commit()
+
     # ---------------- stats ----------------
     def stats(self) -> dict:
         with self._lock:
             n_servers = self._conn.execute("SELECT COUNT(*) FROM servers").fetchone()[0]
             n_coll = self._conn.execute("SELECT COUNT(*) FROM collections").fetchone()[0]
+            n_bench = self._conn.execute("SELECT COUNT(*) FROM bench_runs").fetchone()[0]
             last = self._conn.execute(
                 "SELECT alias, collected_at, gpu_count FROM collections ORDER BY id DESC LIMIT 1"
             ).fetchone()
         if last:
-            return {"servers": n_servers, "collections": n_coll,
+            return {"servers": n_servers, "collections": n_coll, "bench_runs": n_bench,
                     "gpus_last": last["gpu_count"] or 0,
                     "last_alias": last["alias"], "last_time": last["collected_at"]}
-        return {"servers": n_servers, "collections": n_coll,
+        return {"servers": n_servers, "collections": n_coll, "bench_runs": n_bench,
                 "gpus_last": 0, "last_alias": "-", "last_time": "-"}
