@@ -29,6 +29,8 @@ METRICS = {
                        "虚线 p95 = 95% 请求不低于该速度（项目口径，取值=标准升序 p5）"},
 }
 
+from . import matrix as matrix_mod
+
 GROUP_COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#e11d48", "#0e7490"]
 
 W, H = 780, 400
@@ -55,10 +57,13 @@ def chart_records(cases):
     """bench_cases 行（含 scenario/metrics）-> 扁平记录（每场景一条）。
 
     仅收录含 conc/新增前缀且有任一目标指标的场景；旧格式记录自动缺省不入图。
+    校准场景（prefill_calib，conc=1）不入图——曲线为客户口径 = 并发扫描场景。
     """
     recs = []
     for c in cases or []:
         sc = c.get("scenario") or {}
+        if (sc.get("type") or "") == matrix_mod.CALIB_TYPE:
+            continue
         m = c.get("metrics") or {}
         conc = sc.get("conc")
         uniq = sc.get("unique_tokens")

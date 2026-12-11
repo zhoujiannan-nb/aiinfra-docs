@@ -4,13 +4,19 @@
 场景语义（长上下文 + 前缀缓存）：
   - 全部请求共享同一 128k 前缀；预热 1 发建立前缀缓存（不计入统计），
     之后仅新增部分真正走 prefill，命中率约 96%~98%；
-  - 新增前缀（唯一后缀）两档：2048（2k）/ 4608（4.5k = 4.5×1024）token；
-  - 文本：句式模板组成的有意义文档（客户端内生成，不再随机词表拼接）；
-    token 数经 tokenize/探针双路探测迭代矫正（summary.token_calibration），
-    后缀开头嵌入请求序号保证逐请求唯一；
+    前缀文本用真实 agent 长上下文语料（benchmark/corpus/）：runner 每次 run
+    从语料池随机选 1 条上传（其余不上传），服务端实测 token 并裁掉超出部分；
+    唯一后缀为同一文档的字符窗口（见 bench_client.py / runner.py）；
+  - 新增前缀（唯一后缀）两档：2048（2k）/ 4608（4.5k = 4.5×1024）token，
+    取自同一语料文档的字符窗口（窗口起点偏移含请求序号 -> 逐请求唯一）；
   - 输出长度 = 新增输入 × 1/4（OUT_DIV）：2k → 512；4.5k → 1152 token；
   - 并发 N = 8 / 16 / 32 / 64 / 96 / 128（闭式并发，semaphore 压满在途数）；
-  - 共 6 × 2 = 12 个场景；每场景请求数 num = clamp(2×conc, 32, 128)。
+  - 共 6 × 2 = 12 个场景；每场景请求数 num = 并发（一波压满，最快口径；
+    需要更多分位数样本用 --num 覆盖）；
+  - 矩阵之前对选中语料做一次远端校准（客户端 --calibrate 模式）：目标服务端
+    实测 token 数、超出目标的就地裁剪并写 sidecar，场景直接读结果；
+    校准结果按（语料内容 sha + 目标 tok + 模型名）落本地缓存，同语料+同模型
+    的后续 run 直接复用，不再实测。
 
 每个场景采集三类曲线（横轴=并发，按新增前缀分组成对曲线）：
   - TTFT        单请求口径 avg / p95（95% 请求不高于该延迟）
@@ -25,21 +31,14 @@ DEFAULT_CONC = [8, 16, 32, 64, 96, 128]
 SHARED_PREFIX_TOKENS = 131072      # 128k 共享前缀
 UNIQUE_SUFFIXES = [2048, 4608]     # 新增前缀 2k / 4.5k
 OUT_DIV = 4                        # 输出 = 新增输入 ÷ 4（输出为新增输入的 1/4）
-NUM_MIN, NUM_MAX = 32, 128         # 每场景请求数夹取范围
 WARMUP = 1                         # 预热 1 发建立共享前缀缓存，不计入统计
 CASE_TYPE = "shared_prefix"
-CALIB_CONC = 1                     # 单并发 prefill 校准（无排队 -> 纯 prefill）
-CALIB_NUM = 8                      # 每档校准请求数（够 avg + 慢尾样本）
-CALIB_TYPE = "prefill_calib"
-
-
-def _clamp(x, lo, hi):
-    return max(lo, min(hi, x))
+CALIB_TYPE = "prefill_calib"       # 旧版校准场景类型（仅用于曲线图排除，不再产生）
 
 
 def default_num(conc):
-    """每场景请求数：至少 2× 并发（保证 p95 样本量且并发压满），封顶控时长。"""
-    return int(_clamp(2 * conc, NUM_MIN, NUM_MAX))
+    """每场景请求数 = 并发（一波压满，最快口径）；分位数样本不足用 --num 覆盖。"""
+    return int(conc)
 
 
 def build_cases(conc=None, prefix_tokens=None, unique_tokens=None,
@@ -69,31 +68,6 @@ def build_cases(conc=None, prefix_tokens=None, unique_tokens=None,
                 "num": int(num_override or default_num(c)),
                 "warmup": WARMUP,
             })
-    return cases
-
-
-def calib_cases(prefix_tokens, unique_tokens_list, out_div):
-    """单并发（conc=1）prefill 校准场景：每个新增前缀档一个，矩阵前先跑。
-
-    无排队，预热后 TTFT ≈ 新增部分纯 prefill 耗时，即"单并发 prefill 速度"
-    （(prompt_tokens − 缓存命中) / ttft）的干净口径；prefill 图（柱状图）
-    用这组场景的值，不受并发扫描的排队效应影响。
-    """
-    prefix = int(prefix_tokens)
-    out_div = int(out_div)
-    cases = []
-    for u in sorted(int(x) for x in unique_tokens_list):
-        cases.append({
-            "case_key": "calib_u%d_c%d" % (u, CALIB_CONC),
-            "type": CALIB_TYPE,
-            "conc": CALIB_CONC,
-            "in_tokens": prefix + u,
-            "out_tokens": int(u // out_div),
-            "prefix_tokens": prefix,
-            "unique_tokens": u,
-            "num": CALIB_NUM,
-            "warmup": WARMUP,
-        })
     return cases
 
 

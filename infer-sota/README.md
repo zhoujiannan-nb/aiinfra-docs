@@ -40,12 +40,13 @@ infer-sota/
 │   ├── probe.py           #   探针编排 + torch 兜底探针（上传远端运行后即删）
 │   ├── storage.py         #   SQLite 存储（servers/collections/gpu_records/bench_*）
 │   └── service.py         #   注册/采集/展示编排
-├── benchmark/             # vLLM 基准测试包（独立于 collector，设计见 BENCHMARK.md）
+├── benchmark/             # vLLM 基准测试包（独立于 collector）
 │   ├── discovery.py       #   vLLM 实例发现 + 引擎档案（参数/版本/补丁）
 │   ├── matrix.py          #   场景矩阵（128k 共享前缀 × 新增前缀 2k/4.5k × 并发 8~128）
+│   ├── corpus/            #   真实 agent 长上下文语料（01.txt~10.txt + manifest.json）
 │   ├── bench_client.py    #   压测客户端（目标机本机运行；TTFT/ITL/速度逐请求记录）
 │   ├── charts.py          #   曲线图（纯 Python SVG：TTFT / prefill / decode 速度）
-│   └── runner.py          #   编排：发现 → 矩阵 → 压测 → 落库
+│   └── runner.py          #   编排：发现 → 校准+矩阵 → 压测 → 落库
 ├── cli.py                 # 交互一：命令行交互入口
 ├── webapp.py              # 交互二：本地 Web 控制台
 ├── templates/index.html   #   Web 页面
@@ -102,7 +103,7 @@ python webapp.py --port 5000        # 或在 cli 交互中输入 web
 
 ## Benchmark（benchmark/）
 
-对**运行中的 vLLM 服务**做在线压测（设计文档 [BENCHMARK.md](benchmark/BENCHMARK.md)）：
+对**运行中的 vLLM 服务**做在线压测：
 
 ```powershell
 python cli.py bench gpu8                # 默认矩阵：128k 共享前缀 + 新增前缀 2k/4.5k × 并发 8~128
@@ -111,8 +112,17 @@ python cli.py bench gpu8 --conc 16,64 --unique 2048   # 覆盖矩阵维度
 python cli.py bench-list / bench-show <runID> / bench-del <runID>
 ```
 
-场景 = 128k 共享前缀（预热建缓存）+ 新增前缀 2k/4.5k，输出 = 新增输入 × 1/4；
-每场景采集 TTFT / prefill 速度 / decode 速度三类曲线（平均 + p95），
+场景 = 128k 共享前缀（预热建缓存）+ 新增前缀 2k/4.5k，输出 = 新增输入 × 1/4，
+每场景请求数 = 并发（一波压满，最快口径；需要更多分位数样本用 --num）。
+共享前缀用**真实语料**：`benchmark/corpus/` 内 10 条真实 agent 长上下文
+样本（源自 uaibasic 数据收集，01.txt~10.txt + manifest.json，远大于 128k，
+保证经目标 tokenizer 压缩后仍有富余可裁）；runner 整批上传到客户端同目录，
+客户端每场景随机挑一个 txt；唯一后缀为同一文档的字符窗口。
+**一次性语料校准**：矩阵前只校准一次（客户端 `--calibrate` 模式）——在目标
+服务端实测每条语料 token 数、超出目标的就地裁剪并写 sidecar，场景直接读
+结果，不再逐场景重复校准。统计见 run 记录的 `matrix.corpus_calib` /
+`matrix.corpus_stats` 与各场景 `metrics.corpus`。
+每场景采集 TTFT / prefill 速度 / decode 速度三类曲线（平均 + p95，客户实测口径：含排队），
 Web 控制台「压测详情 → 曲线图」查看（SVG，零依赖）。
 
 ## SSH 配置说明

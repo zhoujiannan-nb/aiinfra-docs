@@ -1,0 +1,129 @@
+{
+ "source": "uaibasic corpus_stream (生产机 /home/uaibasic/uaibasic.db)，每类型取最大记录；目标 tokenizer 下不足 128k 的类型取 top-2 拼接",
+ "extracted_at": "2026-12-11",
+ "desc": "真实 agent 长上下文：OpenAI messages + tools 序列化为文本（### role 分段，[tool_call] 行）；db_prompt_tokens 为来源请求在原模型 tokenizer 下的 prompt_tokens（193k~230k，远大于 128k，保证目标 tokenizer 压缩后仍可裁剪到目标）；压测前一次性校准（--calibrate）按目标服务端 tokenizer 实测并就地裁剪，sidecar 记录结果。",
+ "docs": [
+  {
+   "index": 0,
+   "id": "70508+93939",
+   "type": "mini_code",
+   "db_prompt_tokens": 459164,
+   "chars": 660556,
+   "n_messages": 591,
+   "n_tools": 14,
+   "model": "qwen3.8-flash-next",
+   "file": "01.txt",
+   "bytes": 751544,
+   "concat": 2
+  },
+  {
+   "index": 1,
+   "id": 60798,
+   "type": "boht",
+   "db_prompt_tokens": 228484,
+   "chars": 491836,
+   "n_messages": 444,
+   "n_tools": 15,
+   "model": "qwen3.8-flash-next",
+   "file": "02.txt",
+   "bytes": 617289
+  },
+  {
+   "index": 2,
+   "id": 172230,
+   "type": "zzzjn",
+   "db_prompt_tokens": 229124,
+   "chars": 580008,
+   "n_messages": 892,
+   "n_tools": 25,
+   "model": "glm-5.3-flash",
+   "file": "03.txt",
+   "bytes": 593692
+  },
+  {
+   "index": 3,
+   "id": 15393,
+   "type": "agent系统",
+   "db_prompt_tokens": 221640,
+   "chars": 298004,
+   "n_messages": 221,
+   "n_tools": 16,
+   "model": "Qwen3.8-27B-FP8",
+   "file": "04.txt",
+   "bytes": 317540
+  },
+  {
+   "index": 4,
+   "id": 24739,
+   "type": "mini-code",
+   "db_prompt_tokens": 194055,
+   "chars": 312194,
+   "n_messages": 272,
+   "n_tools": 16,
+   "model": "Qwen3.8-27B-FP8",
+   "file": "05.txt",
+   "bytes": 345792
+  },
+  {
+   "index": 5,
+   "id": 126551,
+   "type": "qjh",
+   "db_prompt_tokens": 226501,
+   "chars": 695758,
+   "n_messages": 402,
+   "n_tools": 31,
+   "model": "qwen3.8-flash-next",
+   "file": "06.txt",
+   "bytes": 825386
+  },
+  {
+   "index": 6,
+   "id": 102816,
+   "type": "cx",
+   "db_prompt_tokens": 207072,
+   "chars": 424485,
+   "n_messages": 223,
+   "n_tools": 17,
+   "model": "qwen3.8-flash-next",
+   "file": "07.txt",
+   "bytes": 483157
+  },
+  {
+   "index": 7,
+   "id": 184254,
+   "type": "许松霖",
+   "db_prompt_tokens": 196458,
+   "chars": 386128,
+   "n_messages": 271,
+   "n_tools": 32,
+   "model": "qwen3.8-flash-next",
+   "file": "08.txt",
+   "bytes": 412469
+  },
+  {
+   "index": 8,
+   "id": 29978,
+   "type": "速联",
+   "db_prompt_tokens": 193013,
+   "chars": 326468,
+   "n_messages": 200,
+   "n_tools": 11,
+   "model": "Qwen3.8-27B-FP8",
+   "file": "09.txt",
+   "bytes": 429805
+  },
+  {
+   "index": 9,
+   "id": "182289+182281",
+   "type": "manbo",
+   "db_prompt_tokens": 385767,
+   "chars": 560980,
+   "n_messages": 693,
+   "n_tools": 22,
+   "model": "qwen3.8-flash-next",
+   "file": "10.txt",
+   "bytes": 645432,
+   "concat": 2
+  }
+ ]
+}

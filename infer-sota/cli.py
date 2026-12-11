@@ -76,6 +76,7 @@ bench 选项:
   --num N                    每场景请求数（默认 clamp(2×并发, 32, 128)）
   --case-timeout N           单场景超时上限秒（默认启发式 ≤5400）
   --dry                      只发现 vLLM 并打印引擎档案与场景矩阵，不压测
+  --fresh                    忽略探测/校准缓存，全部重新实测（缓存可疑时用）
 说明: 场景 = 128k 共享前缀（预热后缓存命中）+ 新增前缀 2k/4.5k，输出=新增输入×1/4，
       并发 8~128（自动 ≤ 引擎 max-num-seqs）；采集 TTFT / prefill 速度 / decode 速度三类曲线（平均+p95），
       Web 控制台「压测详情 → 曲线图」查看。自动发现 native/docker 运行中的
@@ -215,12 +216,14 @@ class Cli:
     # ---------- benchmark ----------
     def _bench_opts(self, args):
         o = {"conc": None, "prefix": None, "unique": None, "out_div": None,
-             "num": None, "case_timeout": None, "dry": False}
+             "num": None, "case_timeout": None, "dry": False, "fresh": False}
         rest = list(args)
         while rest:
             tok = rest.pop(0)
             if tok == "--dry":
                 o["dry"] = True
+            elif tok == "--fresh":
+                o["fresh"] = True
             elif tok == "--conc" and rest:
                 o["conc"] = [int(x) for x in rest.pop(0).split(",") if x.strip()]
             elif tok == "--prefix" and rest:
@@ -250,9 +253,12 @@ class Cli:
                 self.svc, alias, conc=o["conc"], prefix_tokens=o["prefix"],
                 unique_tokens=o["unique"], out_div=o["out_div"],
                 num_override=o["num"], case_timeout_cap=o["case_timeout"],
-                dry=o["dry"])
+                dry=o["dry"], fresh=o["fresh"])
         except KeyError as e:
             print("[x] %s" % e.args[0])
+            return
+        except KeyboardInterrupt:
+            print("[!] 已中断（远端压测进程已尽力清理，timeout 兜底仍生效）")
             return
         except (ConnectionError, RuntimeError) as e:
             print("[x] %s" % e)
