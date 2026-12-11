@@ -166,16 +166,12 @@
   .chart-box svg { width:100%; height:auto; display:block; }
   .chart-box g.pt { cursor:pointer; }
   .chart-box g.pt:hover .pt-dot { stroke:#1a2438; stroke-width:1.4; }
-  #benchTip { position:fixed; z-index:200; display:none; max-width:360px;
+  #benchTip { position:fixed; z-index:200; display:none;
       background:rgba(255,255,255,.97); border:1px solid var(--line2); border-radius:10px;
-      box-shadow:0 10px 30px rgba(23,37,84,.18); padding:10px 13px;
-      font-size:12px; line-height:1.75; pointer-events:none; }
+      box-shadow:0 10px 30px rgba(23,37,84,.18); padding:7px 13px;
+      font-size:12.5px; font-weight:600; line-height:1.6; white-space:nowrap;
+      pointer-events:none; font-variant-numeric:tabular-nums; }
   #benchTip.show { display:block; }
-  #benchTip .bt-t { font-weight:600; font-size:12.5px; margin-bottom:4px;
-      border-bottom:1px solid var(--line); padding-bottom:4px; font-family:var(--mono); }
-  #benchTip .bt-r { display:flex; justify-content:space-between; gap:18px; }
-  #benchTip .bt-r span { color:var(--dim); white-space:nowrap; }
-  #benchTip .bt-r b { font-variant-numeric:tabular-nums; text-align:right; }
 
   /* JSON 高亮（浅色底） */
   .j-key { color:#0369a1; } .j-str { color:#15803d; } .j-num { color:#b45309; }
@@ -1217,11 +1213,11 @@ function benchChartsHtml(r) {
     + '<div class="chart-box" data-metric="' + metric + '" style="max-width:820px;margin:0 auto">'
     + '<div class="faint" style="text-align:center;padding:28px 0">曲线加载中…</div></div></div>';
   return '<div class="alias-line">横轴 = 并发 N；每个新增前缀档一对曲线（实线 = 平均，虚线 = p95 慢尾：TTFT = 95% 请求不高于该延迟，速度 = 95% 请求不低于该速度）；'
-    + 'TTFT 以秒展示（库内 ms）；prefill 速度只算扣除前缀缓存命中的新增部分且含排队，decode 速度 = 单流解码速度；<b>鼠标悬停数据点可查看该场景详细数据</b></div>'
+    + 'TTFT 以秒展示（库内 ms）；prefill 速度只算扣除前缀缓存命中的新增部分且含排队，decode 速度 = 单流解码速度；<b>鼠标悬停数据点可查看该点数值</b></div>'
     + '<div class="kv-grid">'
-    + chart('ttft', 'TTFT（s）× 并发 —— 越低越好')
-    + chart('prefill', 'prefill 速度（tok/s）× 并发 —— 单请求新增（扣除前缀缓存命中）/ ttft')
-    + chart('decode', 'decode 速度（tok/s）× 并发 —— 单请求 completion_tokens / decode 时长')
+    + chart('ttft', 'TTFT（s）— 横轴：并发 N —— 越低越好')
+    + chart('prefill', 'prefill 速度（tok/s）— 横轴：并发 N —— 单请求新增（扣除前缀缓存命中）/ ttft')
+    + chart('decode', 'decode 速度（tok/s）— 横轴：并发 N —— 单请求 completion_tokens / decode 时长')
     + '</div>';
 }
 
@@ -1236,40 +1232,6 @@ function benchTip() {
   return benchTipEl;
 }
 function benchHideTip() { if (benchTipEl) benchTipEl.classList.remove('show'); }
-function benchCaseAt(conc, uniq) {
-  const rows = (curBench && (curBench.summary || [])) || [];
-  const s = rows.find(x => Number(x.conc) === Number(conc)
-                       && Number(x.unique_tokens) === Number(uniq));
-  if (s) return s;
-  const cs = (curBench && curBench.cases) || [];   /* 兜底：直接从 cases 找 */
-  const c = cs.find(x => Number((x.scenario || {}).conc) === Number(conc)
-                      && Number((x.scenario || {}).unique_tokens) === Number(uniq));
-  return c ? Object.assign({case_key: c.case_key, conc: Number(conc),
-                            unique_tokens: Number(uniq), status: c.status},
-                           c.scenario || {}) : null;
-}
-function benchTipHtml(s, conc, uniq, stat, value, unit) {
-  const line = (k, v) => '<div class="bt-r"><span>' + esc(k) + '</span><b>' + v + '</b></div>';
-  let h = '<div class="bt-t">并发 ' + esc(conc) + ' · 新增 ' + esc(uniq) + ' · ' + esc(stat)
-    + ' = ' + esc(fmtN(value, 2)) + ' ' + esc(unit) + '</div>';
-  if (!s) return h + '<div class="faint">无该场景详细数据（失败或记录缺失）</div>';
-  h += line('场景', esc(s.case_key || '-'));
-  h += line('请求', esc(s.completed != null ? s.completed : '-') + '/' + esc(s.num)
-    + (s.failed ? '（失败 ' + esc(s.failed) + '）' : '') + ' · ' + esc(s.status || '-'));
-  h += line('时长 / 吞吐', fmtDur(s.duration_s) + ' · ' + fmtN(s.req_throughput, 2)
-    + ' req/s · ' + fmtN(s.output_tok_per_s, 0) + ' tok/s');
-  h += line('TTFT', 'avg ' + fmtS(s.ttft_avg) + 's · p50 ' + fmtS(s.ttft_p50)
-    + 's · p95 ' + fmtS(s.ttft_p95) + 's · p99 ' + fmtS(s.ttft_p99) + 's');
-  h += line('prefill 新增速度', 'avg ' + fmtN(s.prefill_tps_avg, 0)
-    + ' · p95 ' + fmtN(s.prefill_tps_p95, 0) + ' tok/s');
-  h += line('decode 速度', 'avg ' + fmtN(s.decode_tps_avg, 1)
-    + ' · p95 ' + fmtN(s.decode_tps_p95, 1) + ' tok/s');
-  if (s.itl_p50 != null) h += line('ITL p50', fmtN(s.itl_p50, 1) + ' ms');
-  if (s.cache_hit_rate != null) {
-    h += line('前缀缓存命中', '<b>' + (s.cache_hit_rate * 100).toFixed(1) + '%</b>');
-  }
-  return h;
-}
 function benchPtMove(ev) {
   const tip = benchTip();
   const pad = 14;
@@ -1286,8 +1248,8 @@ function benchPtEnter(ev) {
   if (dot) dot.setAttribute('r', '5.2');
   const d = g.dataset;
   const tip = benchTip();
-  tip.innerHTML = benchTipHtml(benchCaseAt(d.conc, d.unique), d.conc, d.unique,
-                               d.stat, d.value, d.unit || '');
+  tip.textContent = '并发 ' + d.conc + ' · 新增 ' + d.unique + ' · '
+    + d.stat + ' = ' + fmtN(d.value, 2) + (d.unit ? ' ' + d.unit : '');
   tip.classList.add('show');
   benchPtMove(ev);
 }

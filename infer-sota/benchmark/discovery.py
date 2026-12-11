@@ -292,6 +292,17 @@ def main():
         entry = dict(c)
         entry["environ"] = {k: v for k, v in c.get("environ", {}).items()
                             if re.match(r"^(VLLM_|CUDA_VISIBLE|NCCL_|HF_|HUGGING|TRANSFORMERS_|TORCH_|PYTORCH_)", k)}
+        if c["kind"] == "native":
+            # native：从 argv 提取 --port（vllm serve 形态），供健康检查选中主实例
+            # （bash -c 包装进程无独立 --port token，健康检查失败自然落选）
+            argv = c.get("argv") or []
+            for i, t in enumerate(argv):
+                if t == "--port" and i + 1 < len(argv) and str(argv[i + 1]).isdigit():
+                    entry["port"] = int(argv[i + 1])
+                    break
+                if t.startswith("--port=") and str(t[7:]).isdigit():
+                    entry["port"] = int(t[7:])
+                    break
         if c["kind"] == "docker":
             meta = c.get("docker_meta") or {}
             ports = [p for p in meta.get("ports", []) if p.get("host_port")]
@@ -319,8 +330,7 @@ def main():
     OUT["mode"] = best["kind"]
     exe = best.get("exe") or "python3"
     if best["kind"] == "native":
-        # exe 可能带参数（如 python3.10），取可执行名
-        exe = exe.split("/")[-1] if exe else "python3"
+        # exe 用完整路径（/proc/pid/exe），保证探测到 vllm 所在 venv 的版本与补丁
         best["version"] = probe_version(exe, best.get("cwd"))
     else:
         best["version"] = probe_version("python3", None, container=best.get("container"))

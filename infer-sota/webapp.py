@@ -174,7 +174,7 @@ def api_bench_chart(rid, metric):
     if run is None:
         return jsonify({"ok": False, "error": "压测记录不存在: %s" % rid}), 404
     meta = charts.METRICS[metric]
-    title = "%s · %s（%s）× 并发" % (run.get("alias"), meta["label"], meta["unit"])
+    title = "%s · %s（%s）— 横轴：并发 N" % (run.get("alias"), meta["label"], meta["unit"])
     svg = charts.render_svg(charts.chart_records(run.get("cases") or []),
                             metric, title=title)
     return Response(svg, mimetype="image/svg+xml")

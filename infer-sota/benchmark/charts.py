@@ -110,7 +110,7 @@ def render_svg(records, metric, title=""):
     # 标题 + 图例
     parts.append('<text x="%d" y="26" fill="#1a2438" font-size="15" '
                  'font-weight="600">%s</text>'
-                 % (ML - 44, _esc(title or ("%s × 并发" % label))))
+                 % (ML - 44, _esc(title or ("%s — 横轴：并发 N" % label))))
     lx, ly = ML - 44, MT - 26
     for gi, g in enumerate(groups):
         color = GROUP_COLORS[gi % len(GROUP_COLORS)]

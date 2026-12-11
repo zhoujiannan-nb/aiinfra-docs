@@ -28,6 +28,9 @@ OUT_DIV = 4                        # 输出 = 新增输入 ÷ 4（输出为新�
 NUM_MIN, NUM_MAX = 32, 128         # 每场景请求数夹取范围
 WARMUP = 1                         # 预热 1 发建立共享前缀缓存，不计入统计
 CASE_TYPE = "shared_prefix"
+CALIB_CONC = 1                     # 单并发 prefill 校准（无排队 -> 纯 prefill）
+CALIB_NUM = 8                      # 每档校准请求数（够 avg + 慢尾样本）
+CALIB_TYPE = "prefill_calib"
 
 
 def _clamp(x, lo, hi):
@@ -66,6 +69,31 @@ def build_cases(conc=None, prefix_tokens=None, unique_tokens=None,
                 "num": int(num_override or default_num(c)),
                 "warmup": WARMUP,
             })
+    return cases
+
+
+def calib_cases(prefix_tokens, unique_tokens_list, out_div):
+    """单并发（conc=1）prefill 校准场景：每个新增前缀档一个，矩阵前先跑。
+
+    无排队，预热后 TTFT ≈ 新增部分纯 prefill 耗时，即"单并发 prefill 速度"
+    （(prompt_tokens − 缓存命中) / ttft）的干净口径；prefill 图（柱状图）
+    用这组场景的值，不受并发扫描的排队效应影响。
+    """
+    prefix = int(prefix_tokens)
+    out_div = int(out_div)
+    cases = []
+    for u in sorted(int(x) for x in unique_tokens_list):
+        cases.append({
+            "case_key": "calib_u%d_c%d" % (u, CALIB_CONC),
+            "type": CALIB_TYPE,
+            "conc": CALIB_CONC,
+            "in_tokens": prefix + u,
+            "out_tokens": int(u // out_div),
+            "prefix_tokens": prefix,
+            "unique_tokens": u,
+            "num": CALIB_NUM,
+            "warmup": WARMUP,
+        })
     return cases
 
 
