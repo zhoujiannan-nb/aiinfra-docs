@@ -29,7 +29,7 @@ from flask import Flask, jsonify, render_template, request, Response  # noqa: E4
 from collector.service import CollectorService  # noqa: E402
 from simulator.service import SimulatorService  # noqa: E402
 from evals import runner as eval_runner  # noqa: E402
-from evals.service import EvalService, public_endpoint, suite_catalog  # noqa: E402
+from evals.service import EvalService, public_endpoint, suite_catalog, tier_catalog  # noqa: E402
 
 app = Flask("infer_sota_web",
             template_folder=os.path.join(BASE_DIR, "templates"),
@@ -40,7 +40,8 @@ sim_svc = SimulatorService(collector_service=svc)
 eval_svc = EvalService(svc.store)
 eval_synced = eval_svc.sync_from_config(log=lambda m: print("[eval] " + m))
 SIM_JOBS = {}            # sid/任务名 → {alias, status, log, error, started_at}
-EVAL_JOBS = {}           # tag → {run_id, endpoint, status, log, error, started_at}
+EVAL_JOBS = {}           # tag → {run_id, endpoint, status, log, error, started_at, cancel, params}
+EVAL_BUSY = ("running", "cancelling")   # 占用评测锁的状态（cancelling = 已请求中断、等在途请求收尾）
 
 
 @app.context_processor
@@ -254,11 +255,6 @@ def api_bench_run():
 
     threading.Thread(target=worker, name="bench-%s" % rid, daemon=True).start()
     return jsonify({"ok": True, "rid": rid})
-
-
-def run_web(port=5000):
-    print("Web 控制台地址: http://127.0.0.1:%d （Ctrl+C 退出）" % port)
-    app.run(host="127.0.0.1", port=port, debug=False)
 
 
 # ---------------- 模拟测试（simulator） ----------------
@@ -502,7 +498,7 @@ def _eval_job_view(j):
     return {"tag": j.get("tag"), "run_id": j.get("run_id"), "endpoint": j.get("endpoint"),
             "status": j["status"], "error": j.get("error"),
             "started_at": j.get("started_at"), "log_tail": j["log"][-18:],
-            "n_lines": len(j["log"])}
+            "n_lines": len(j["log"]), "params": j.get("params")}
 
 
 def _eval_job_for_run(rid):
@@ -529,7 +525,7 @@ def api_eval_list():
     runs = eval_svc.list_runs(endpoint=endpoint, limit=limit)
     return jsonify({"ok": True, "runs": runs,
                     "endpoints": [public_endpoint(e) for e in eval_svc.list_endpoints()],
-                    "suites": suite_catalog(), "synced": eval_synced,
+                    "suites": suite_catalog(), "tiers": tier_catalog(), "synced": eval_synced,
                     "jobs": {t: _eval_job_view(j) for t, j in EVAL_JOBS.items()}})
 
 
@@ -572,14 +568,21 @@ def api_eval_endpoint_test():
         r = eval_svc.test_endpoint(name, timeout=20)
     except ValueError as e:
         return jsonify({"ok": False, "error": str(e)})
+    except Exception as e:
+        return jsonify({"ok": False, "error": "测试异常: %r" % (e,)})
     if r.get("ok"):
+        if r.get("method") == "chat":
+            msg = "连通 HTTP %s（chat 探测，%.2fs，回复: %s）" % (
+                r.get("status_code"), r.get("latency_s") or 0.0, r.get("reply") or "-")
+        else:
+            msg = "连通 HTTP %s（GET /v1/models，%.2fs），模型: %s" % (
+                r.get("status_code"), r.get("latency_s") or 0.0,
+                ", ".join((r.get("models") or [])[:8]) or "-")
         return jsonify({"ok": True, "status_code": r.get("status_code"),
                         "latency_s": r.get("latency_s"), "models": r.get("models") or [],
-                        "message": "连通 HTTP %s，%.2fs，模型: %s" % (
-                            r.get("status_code"), r.get("latency_s") or 0.0,
-                            ", ".join((r.get("models") or [])[:8]) or "-")})
+                        "method": r.get("method"), "message": msg})
     return jsonify({"ok": False, "status_code": r.get("status_code"),
-                    "error": "不可用: HTTP %s %s" % (r.get("status_code"), r.get("error"))})
+                    "error": "不可用: %s" % (r.get("error") or ("HTTP %s" % r.get("status_code")))})
 
 
 @app.post("/api/eval/dry")
@@ -619,16 +622,30 @@ def api_eval_run():
     if ep is None:
         return jsonify({"ok": False, "error": "端点不存在: %s（先选择或新增端点）" % (name or "(空)")})
     for tag, j in EVAL_JOBS.items():
-        if j["status"] == "running":
+        if j["status"] in EVAL_BUSY:
             return jsonify({"ok": False,
-                            "error": "已有评测在运行（%s @ %s），等它结束或删除后再启动" % (
+                            "error": "已有评测在运行（%s @ %s），等它结束或先中断后再启动" % (
                                 tag, j.get("endpoint"))})
     try:
         common = _eval_common_opts(data)
         # 校验套件名（resolve 失败立即返回，不建孤儿任务）
         from evals.suites import resolve_suites
         resolve_suites(common["suites"])
-        conc = max(1, int(data.get("conc") or 4))
+        raw_conc = data.get("conc")
+        if raw_conc in (None, ""):
+            conc = 4
+        else:
+            if isinstance(raw_conc, bool):
+                raise ValueError("并发数需为 1–32 的整数（当前 %r）" % (raw_conc,))
+            try:
+                _fc = float(raw_conc)
+            except (TypeError, ValueError):
+                raise ValueError("并发数需为 1–32 的整数（当前 %r）" % (raw_conc,))
+            if _fc != int(_fc):
+                raise ValueError("并发数需为 1–32 的整数（当前 %s）" % raw_conc)
+            conc = int(_fc)
+        if not (1 <= conc <= 32):
+            raise ValueError("并发数需在 1–32 之间（当前 %s）" % raw_conc)
         timeout = max(10, int(data.get("timeout") or 600))
         temperature = float(data["temperature"]) if data.get("temperature") not in (None, "") else None
     except (TypeError, ValueError) as e:
@@ -637,15 +654,18 @@ def api_eval_run():
         ep = dict(ep, temperature=temperature)
 
     tag = "ev-" + time.strftime("%Y%m%d%H%M%S")
+    if tag in EVAL_JOBS:
+        tag += "-%03d" % (int(time.time() * 1000) % 1000)
     job = {"tag": tag, "run_id": None, "endpoint": name, "status": "running", "log": [],
            "error": None, "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
            "params": {"suites": common["suites"], "limit": common["limit"],
                       "repeat": common["repeat"], "seed": common["seed"],
-                      "conc": conc, "timeout": timeout}}
+                      "conc": conc, "timeout": timeout},
+           "cancel": threading.Event()}
     EVAL_JOBS[tag] = job
     if len(EVAL_JOBS) > 30:   # 只保留最近 30 个任务记录
         for old in sorted(EVAL_JOBS)[:-30]:
-            if EVAL_JOBS[old]["status"] != "running":
+            if EVAL_JOBS[old]["status"] not in EVAL_BUSY:
                 EVAL_JOBS.pop(old, None)
 
     def log(msg):
@@ -657,17 +677,53 @@ def api_eval_run():
         try:
             row = eval_svc.run(ep, suites=common["suites"], limit=common["limit"],
                                repeat=common["repeat"], seed=common["seed"], conc=conc,
-                               log=log, timeout=timeout)
+                               log=log, timeout=timeout, cancel=job["cancel"],
+                               on_start=lambda rid: job.__setitem__("run_id", rid))
             job["run_id"] = row.get("id")
-            job["status"] = "ok"
-            log("✓ 评测结束，记录 %s" % row.get("id"))
+            if row.get("status") == "cancelled":
+                job["status"] = "cancelled"
+                log("■ 评测已中断，记录 %s（已完成用例与 tokens 已保留）" % row.get("id"))
+            else:
+                job["status"] = "ok"
+                log("✓ 评测结束，记录 %s" % row.get("id"))
         except Exception as e:
             job["status"] = "error"
             job["error"] = str(e)
             log("✗ 失败: %s" % e)
+            rid = job.get("run_id")
+            if rid:
+                try:
+                    r = eval_svc.get_run(rid)
+                    if r and r.get("status") in EVAL_BUSY:
+                        r["status"] = "error"
+                        r["error"] = str(e)
+                        r["finished_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                        svc.store.save_eval_run(r)
+                except Exception:
+                    pass
 
     threading.Thread(target=worker, name=tag, daemon=True).start()
-    return jsonify({"ok": True, "tag": tag})
+    return jsonify({"ok": True, "tag": tag, "conc": conc})
+
+
+@app.post("/api/eval/jobs/<tag>/cancel")
+def api_eval_job_cancel(tag):
+    """中断运行中的评测：不再提交新用例，等在途请求返回后收尾落库（保留已完成结果）。"""
+    job = EVAL_JOBS.get(tag)
+    if job is None:
+        return jsonify({"ok": False, "error": "任务不存在: %s（服务可能已重启）" % tag})
+    if job["status"] not in EVAL_BUSY:
+        return jsonify({"ok": False, "error": "任务已结束（状态 %s），无需中断" % job["status"]})
+    ev = job.get("cancel")
+    if ev is not None and not ev.is_set():
+        ev.set()
+        if job["status"] == "running":
+            job["status"] = "cancelling"
+        job["log"].append(time.strftime("[%H:%M:%S] ")
+                          + "■ 收到中断请求：停止调度新用例，等待在途请求结束后收尾并落库")
+        if len(job["log"]) > 800:
+            del job["log"][:400]
+    return jsonify({"ok": True, "tag": tag, "status": job["status"]})
 
 
 @app.get("/api/eval/compare")
@@ -692,6 +748,13 @@ def api_eval_detail(rid):
     run = eval_svc.get_run(rid, with_cases=True)
     if run is None:
         return jsonify({"ok": False, "error": "评测记录不存在: %s" % rid}), 404
+    if not run.get("cases"):
+        # 逐用例记录缺失（如运行记录曾被删导致外键落库失败）→ 按 data/evals/<id>/*.jsonl 补建
+        try:
+            if eval_svc.repair_cases(rid).get("inserted"):
+                run = eval_svc.get_run(rid, with_cases=True) or run
+        except Exception as e:
+            print("[eval] 补建逐用例记录失败 %s: %r" % (rid, e))
     job = _eval_job_for_run(rid)
     if job:
         run["job"] = job
@@ -700,10 +763,48 @@ def api_eval_detail(rid):
 
 @app.post("/api/eval/<rid>/delete")
 def api_eval_delete(rid):
+    job = _eval_job_for_run(rid)
+    if job and job.get("status") in EVAL_BUSY:
+        return jsonify({"ok": False,
+                        "error": "评测仍在运行（%s），请先点「中断评测」，收尾后再删除" % rid})
     ok = eval_svc.delete_run(rid)
     for tag in [t for t, j in EVAL_JOBS.items() if j.get("run_id") == rid]:
         EVAL_JOBS.pop(tag, None)
     return jsonify({"ok": ok, "error": None if ok else "记录不存在: %s" % rid})
+
+
+def _eval_startup_reconcile():
+    """服务启动时的评测数据自愈（单进程 Web，启动时不可能有任务在跑）。
+
+    1) 上次进程遗留的 running/cancelling 记录 → 标为 cancelled 并写 finished_at；
+    2) 有原始轨迹但逐用例记录缺失的 run → 按 data/evals/<id>/*.jsonl 补建。
+    """
+    n_stale = 0
+    for r in svc.store.list_eval_runs(limit=100000):
+        if r.get("status") in EVAL_BUSY:
+            r["status"] = "cancelled"
+            r["error"] = r.get("error") or "Web 服务重启，运行被中断（已完成用例已保留）"
+            r["finished_at"] = r.get("finished_at") or time.strftime("%Y-%m-%d %H:%M:%S")
+            svc.store.save_eval_run(r)
+            n_stale += 1
+    if n_stale:
+        print("[eval] 启动自愈：%d 条遗留的 running/cancelling 记录已标为 cancelled" % n_stale)
+    try:
+        rep = eval_svc.repair_cases(log=lambda m: print("[eval] " + m))
+        if rep.get("inserted"):
+            print("[eval] 启动自愈：按原始轨迹补建逐用例记录 %d 条（%d 个 run）" % (
+                rep["inserted"], rep["runs"]))
+    except Exception as e:
+        print("[eval] 启动自愈失败: %r" % (e,))
+
+
+def run_web(port=5000):
+    try:
+        _eval_startup_reconcile()
+    except Exception as e:
+        print("[eval] 启动自愈异常: %r" % (e,))
+    print("Web 控制台地址: http://127.0.0.1:%d （Ctrl+C 退出）" % port)
+    app.run(host="127.0.0.1", port=port, debug=False)
 
 
 if __name__ == "__main__":

@@ -613,25 +613,30 @@ class Store:
 
     def save_eval_run(self, run_row: dict):
         with self._lock:
-            self._conn.execute(
-                """INSERT INTO eval_runs(id, endpoint, model, collected_at, status, suites,
-                       config, summary, error, started_at, finished_at)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                   ON CONFLICT(id) DO UPDATE SET
-                       endpoint=excluded.endpoint, model=excluded.model,
-                       status=excluded.status, suites=excluded.suites,
-                       config=excluded.config, summary=excluded.summary,
-                       error=excluded.error, started_at=excluded.started_at,
-                       finished_at=excluded.finished_at""",
-                (run_row["id"], run_row.get("endpoint") or "", run_row.get("model") or "",
-                 run_row.get("collected_at") or now_str(),
-                 run_row.get("status") or "running",
-                 json.dumps(run_row.get("suites") or [], ensure_ascii=False),
-                 json.dumps(run_row.get("config") or {}, ensure_ascii=False),
-                 json.dumps(run_row.get("summary") or {}, ensure_ascii=False),
-                 run_row.get("error"),
-                 run_row.get("started_at") or "", run_row.get("finished_at") or ""))
-            self._conn.commit()
+            try:
+                self._conn.execute(
+                    """INSERT INTO eval_runs(id, endpoint, model, collected_at, status, suites,
+                           config, summary, error, started_at, finished_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(id) DO UPDATE SET
+                           endpoint=excluded.endpoint, model=excluded.model,
+                           status=excluded.status, suites=excluded.suites,
+                           config=excluded.config, summary=excluded.summary,
+                           error=excluded.error, started_at=excluded.started_at,
+                           finished_at=excluded.finished_at""",
+                    (run_row["id"], run_row.get("endpoint") or "", run_row.get("model") or "",
+                     run_row.get("collected_at") or now_str(),
+                     run_row.get("status") or "running",
+                     json.dumps(run_row.get("suites") or [], ensure_ascii=False),
+                     json.dumps(run_row.get("config") or {}, ensure_ascii=False),
+                     json.dumps(run_row.get("summary") or {}, ensure_ascii=False),
+                     run_row.get("error"),
+                     run_row.get("started_at") or "", run_row.get("finished_at") or ""))
+                self._conn.commit()
+            except Exception:
+                # 写失败（如外键/约束冲突）必须回滚，否则脏事务会挂在共享连接上，挡住后续所有写入
+                self._conn.rollback()
+                raise
 
     @staticmethod
     def _eval_run_row(r) -> dict:
@@ -685,18 +690,29 @@ class Store:
         return d
 
     def save_eval_case(self, case_row: dict):
+        self.save_eval_cases([case_row])
+
+    def save_eval_cases(self, case_rows):
+        """批量写入逐用例记录（单事务、失败回滚），供运行落库与按轨迹补建共用。"""
+        rows = list(case_rows or [])
+        if not rows:
+            return
         with self._lock:
-            self._conn.execute(
-                """INSERT OR REPLACE INTO eval_cases(run_id, case_key, suite, kind, status,
-                       payload, response, score, raw_file, duration_s)
-                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                (case_row["run_id"], case_row["case_key"], case_row.get("suite") or "",
-                 case_row.get("kind") or "", case_row.get("status") or "ok",
-                 json.dumps(case_row.get("payload") or {}, ensure_ascii=False),
-                 json.dumps(case_row.get("response") or {}, ensure_ascii=False),
-                 json.dumps(case_row.get("score") or {}, ensure_ascii=False),
-                 case_row.get("raw_file") or "", case_row.get("duration_s")))
-            self._conn.commit()
+            try:
+                self._conn.executemany(
+                    """INSERT OR REPLACE INTO eval_cases(run_id, case_key, suite, kind, status,
+                           payload, response, score, raw_file, duration_s)
+                       VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    [(r["run_id"], r["case_key"], r.get("suite") or "",
+                      r.get("kind") or "", r.get("status") or "ok",
+                      json.dumps(r.get("payload") or {}, ensure_ascii=False),
+                      json.dumps(r.get("response") or {}, ensure_ascii=False),
+                      json.dumps(r.get("score") or {}, ensure_ascii=False),
+                      r.get("raw_file") or "", r.get("duration_s")) for r in rows])
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
 
     def get_eval_cases(self, rid, suite=None) -> list:
         q = "SELECT * FROM eval_cases WHERE run_id=?"

@@ -57,6 +57,14 @@ SOURCES = {
     "jsonschema_bench/Kubernetes/test-00000-of-00001.parquet": (
         _HF + "epfl-dlab/JSONSchemaBench/resolve/main/Kubernetes/test-00000-of-00001.parquet",
         "mit", "JSONSchemaBench Kubernetes test"),
+    # 第二层：AI-MO AIME 验证集（2022–2024 六套卷 × 15 题 = 90 题；Apache-2.0）
+    "aime/aimo-validation-aime.parquet": (
+        _HF + "AI-MO/aimo-validation-aime/resolve/main/data/train-00000-of-00001.parquet",
+        "apache-2.0", "AIME 2022–2024 共 90 题（含答案/解析/AoPS 链接）"),
+    # 第二层：M-A-P SuperGPQA（26,529 题 10 选 1 学科知识题；ODC-By 1.0）
+    "supergpqa/SuperGPQA-all.jsonl": (
+        _HF + "m-a-p/SuperGPQA/resolve/main/SuperGPQA-all.jsonl",
+        "odc-by", "SuperGPQA 全量 26,529 题（约 24MB）"),
 }
 
 NLTK_DATA_FILES = ("tokenizers/punkt", "tokenizers/punkt_tab")

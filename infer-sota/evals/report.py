@@ -222,10 +222,10 @@ def compare_runs(store, run_a_id: str, run_b_id: str, with_cases: bool = True) -
     warnings = []
     if fa and fb and (fa != fb or (ra.get("config") or {}).get("seed") != (rb.get("config") or {}).get("seed")):
         warnings.append("两次运行的数据集指纹不一致（%s vs %s；A 独有 %d 条 / B 独有 %d 条）："
-                        "seed、套件范围、limit、长上下文选项或题目/题面有改动；只对共同且 check 一致的用例逐题配对，未配对的用例不计入统计"
+                        "seed、套件范围、limit 或题目/题面有改动；只对共同且 check 一致的用例逐题配对，未配对的用例不计入统计"
                         % (fa, fb, len(unpaired_a), len(unpaired_b)))
     if check_mismatch:
-        warnings.append("有 %d 条同 case_key 用例的约束定义（check）不一致（如长上下文语料/长度不同），已排除配对: %s"
+        warnings.append("有 %d 条同 case_key 用例的约束定义（check）不一致（如题目数据或判分条件不同），已排除配对: %s"
                         % (len(check_mismatch), ", ".join(check_mismatch[:6])))
     if prompt_mismatch:
         warnings.append("有 %d 条同 case_key 用例的题面（prompt）不一致（题目修过），已排除配对: %s"
@@ -235,6 +235,11 @@ def compare_runs(store, run_a_id: str, run_b_id: str, with_cases: bool = True) -
     if rep_a > 1 or rep_b > 1:
         warnings.append("repeat>1（A=%d, B=%d）：同一用例的多次采样按 case_key#rN 逐条配对，样本并不独立，p 值仅供参照"
                         % (rep_a, rep_b))
+    for tag, r in (("A", ra), ("B", rb)):
+        st = r.get("status")
+        if st and st != "ok":
+            warnings.append("%s 运行状态为 %s（未完整跑完，如被中断/出错/仍在运行）：只对该次已落库的用例配对，样本不完整，通过率不可与完整运行直接比较"
+                            % (tag, st))
 
     suites_cmp = {}
     totals_pairs = []

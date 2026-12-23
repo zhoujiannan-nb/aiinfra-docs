@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import time
 
 from . import SUITE_LABELS, SUITE_NAMES, suites as suites_mod
 from . import report as eval_report
@@ -143,15 +144,42 @@ class EvalService:
         return self.store.delete_eval_endpoint(name)
 
     def test_endpoint(self, name, timeout=30) -> dict:
-        """连通性测试：GET /v1/models（不消耗 token）。"""
+        """连通性测试。
+
+        先 GET /v1/models（不消耗 token）；有的网关不开放 /models（返回 404/500/非 JSON），
+        这时退回一次极短的 chat 探测（与评测实际走的 /v1/chat/completions 一致），
+        所以“能评测但 /models 不通”的端点不会被误判为不可用。
+        """
         ep = self.store.get_eval_endpoint(name)
         if ep is None:
             raise ValueError("端点不存在: %s" % name)
         c = eval_runner.client_from_endpoint(ep, timeout=timeout)
-        r = c.list_models()
-        return {"ok": bool(r.get("ok")), "status_code": r.get("status_code"),
-                "models": r.get("models") or [], "error": r.get("error"),
-                "latency_s": r.get("latency_s")}
+        t0 = time.perf_counter()
+        models_err = None
+        try:
+            models = c.list_models()
+            return {"ok": True, "method": "models", "status_code": 200,
+                    "models": list(models or []), "reply": "", "error": None,
+                    "latency_s": round(time.perf_counter() - t0, 3)}
+        except Exception as e:
+            models_err = str(e)
+        try:
+            r = c.ping()
+        except Exception as e:
+            return {"ok": False, "method": "chat", "status_code": None, "models": [],
+                    "reply": "", "models_error": models_err,
+                    "error": "/v1/models 失败（%s）；chat 探测异常: %r" % (models_err, e),
+                    "latency_s": round(time.perf_counter() - t0, 3)}
+        latency_s = round(time.perf_counter() - t0, 3)
+        if r.ok:
+            reply = " ".join((r.content or "").split())[:40]
+            return {"ok": True, "method": "chat", "status_code": r.status_code,
+                    "models": [], "reply": reply, "models_error": models_err,
+                    "error": None, "latency_s": latency_s}
+        return {"ok": False, "method": "chat", "status_code": r.status_code, "models": [],
+                "reply": "", "models_error": models_err,
+                "error": "%s（/v1/models 失败: %s）" % (r.error or "chat 探测失败", models_err),
+                "latency_s": latency_s}
 
     # ---------------- 运行 ----------------
     def dry_run(self, endpoint, suites=None, limit=None, repeat=1, seed=0, options=None) -> dict:
@@ -160,11 +188,69 @@ class EvalService:
                                     log=lambda *a: None, dry=True)
 
     def run(self, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
-            log=print, options=None, client=None, timeout=600, dry=False) -> dict:
+            log=print, options=None, client=None, timeout=600, dry=False,
+            cancel=None, on_start=None) -> dict:
         return eval_runner.run_eval(self.store, endpoint, suites=suites, limit=limit,
                                     repeat=repeat, seed=seed, conc=conc, log=log,
                                     options=options, client=client, timeout=timeout,
-                                    dry=dry)
+                                    dry=dry, cancel=cancel, on_start=on_start)
+
+    def repair_cases(self, run_id=None, log=None) -> dict:
+        """按原始轨迹 data/evals/<run>/<suite>.jsonl 补建缺失的逐用例落库记录。
+
+        典型场景：运行记录在评测进行中被删除 / 数据库被重置，导致摘要里有通过率与 tokens
+        但 eval_cases 为空（详情里看不到用例）。只补缺失的 (run_id, case_key)，已有用例不覆盖。
+        run_id 为空时扫描全部 run。
+        """
+        out = {"runs": 0, "inserted": 0, "skipped": 0}
+        if run_id:
+            runs = [self.store.get_eval_run(run_id)]
+        else:
+            runs = self.store.list_eval_runs(limit=100000)
+        base = os.path.join(os.path.dirname(os.path.abspath(self.store.db_path)), "evals")
+        for run in runs:
+            if not run:
+                continue
+            rid = run["id"]
+            raw_dir = os.path.join(base, rid)
+            if not os.path.isdir(raw_dir):
+                continue
+            existing = {c["case_key"] for c in self.store.get_eval_cases(rid)}
+            rows = []
+            for fn in sorted(os.listdir(raw_dir)):
+                if not fn.endswith(".jsonl"):
+                    continue
+                path = os.path.join(raw_dir, fn)
+                try:
+                    f = open(path, "r", encoding="utf-8")
+                except OSError:
+                    continue
+                with f:
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            rec = json.loads(line)
+                        except ValueError:
+                            out["skipped"] += 1
+                            continue
+                        key = rec.get("case_key")
+                        if not key or key in existing or rec.get("run_id") not in (None, rid):
+                            out["skipped"] += 1
+                            continue
+                        row = eval_runner.case_row_from_raw(rec, path)
+                        row["run_id"] = rid
+                        rows.append(row)
+                        existing.add(key)
+            if not rows:
+                continue
+            self.store.save_eval_cases(rows)
+            out["runs"] += 1
+            out["inserted"] += len(rows)
+            if log:
+                log("补齐 %s 逐用例记录 %d 条（来源 data/evals/%s/*.jsonl）" % (rid, len(rows), rid))
+        return out
 
     def list_runs(self, endpoint=None, limit=30) -> list:
         return self.store.list_eval_runs(endpoint=endpoint, limit=limit)
@@ -199,13 +285,15 @@ class EvalService:
 
 
 def suite_catalog() -> list:
-    """套件元信息（供 CLI/Web 展示）：短名、说明、默认全量题量。"""
-    from . import SUITE_DESCS, SUITE_SHORT
+    """套件元信息（供 CLI/Web 展示）：短名、说明、所属层、默认全量题量。"""
+    from . import SUITE_DESCS, SUITE_SHORT, SUITE_TAGS, SUITE_TIER
     out = []
     for name in SUITE_NAMES:
         d = {"name": name, "label": SUITE_LABELS.get(name, name),
              "short": SUITE_SHORT.get(name, SUITE_LABELS.get(name, name)),
-             "desc": SUITE_DESCS.get(name, "")}
+             "desc": SUITE_DESCS.get(name, ""),
+             "tier": SUITE_TIER.get(name, ""),
+             "tag": SUITE_TAGS.get(name, "")}
         try:
             mod = suites_mod.MODULES[name]
             dc = getattr(mod, "default_cases", None)
@@ -220,5 +308,15 @@ def suite_catalog() -> list:
     return out
 
 
+def tier_catalog() -> list:
+    """评测分层（供 Web 层选择器 / CLI 帮助展示）：tier / spec / label / desc / suites。"""
+    from . import TIER_META
+    out = []
+    for t in TIER_META:
+        out.append({"tier": t["tier"], "spec": t["spec"], "label": t["label"],
+                    "desc": t["desc"], "suites": list(t.get("suites") or [])})
+    return out
+
+
 __all__ = ["EvalService", "normalize_endpoint", "public_endpoint", "mask_secret",
-           "suite_catalog", "suites_mod", "DEFAULT_CONFIG_PATH"]
+           "suite_catalog", "tier_catalog", "suites_mod", "DEFAULT_CONFIG_PATH"]

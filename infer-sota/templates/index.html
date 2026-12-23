@@ -90,6 +90,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   background:
@@ -479,6 +480,35 @@ details.ev-case summary { display: flex; align-items: center; gap: 8px; flex-wra
 .ev-case .out { margin: 0; }
 .ev-case .sub-t { margin: 12px 0 6px; }
 .ev-headrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+/* 三块单页轮播：《 》 / 滑动 / 方向键 切换，右侧内容区一次只展示一块 */
+.ev-deck { display: flex; align-items: center; gap: 10px; }
+.ev-deck-stage { flex: 1; min-width: 0; }
+.ev-deck-arrow { flex: none; position: sticky; top: 84px; width: 36px; height: 68px; padding: 0;
+  border-radius: 12px; cursor: pointer; border: 1px solid var(--line2); background: var(--panel); color: var(--acc);
+  box-shadow: var(--shadow-sm); font: 600 18px/1 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  display: grid; place-items: center; transition: border-color .15s, background-color .15s, opacity .15s; }
+.ev-deck-arrow:hover:not(:disabled) { border-color: var(--acc); background: var(--acc-soft); }
+.ev-deck-arrow:disabled { opacity: .32; cursor: default; box-shadow: none; }
+.ev-deck-view { overflow: hidden; overflow: clip; touch-action: pan-y; transition: height .32s ease; }
+.ev-deck-view.dragging { cursor: grabbing; }
+.ev-deck-view.dragging, .ev-deck-view.dragging * { user-select: none; }
+.ev-deck-track { display: flex; align-items: flex-start; will-change: transform;
+  transition: transform .34s cubic-bezier(.22, .61, .36, 1); }
+.ev-deck-track.dragging { transition: none; }
+.ev-slide { flex: 0 0 100%; min-width: 0; }
+.ev-slide > .card { margin-bottom: 0; }
+.ev-deck-foot { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+.ev-deck-dots { display: flex; align-items: center; gap: 4px; }
+.ev-deck-dot { display: inline-flex; align-items: center; border: none; background: transparent; padding: 4px 5px;
+  border-radius: 7px; cursor: pointer; transition: .15s; }
+.ev-deck-dot i { display: block; width: 8px; height: 8px; border-radius: 99px; background: var(--line2); transition: .2s; }
+.ev-deck-dot:hover i { background: var(--faint); }
+.ev-deck-dot.on i { width: 24px; background: var(--acc); }
+.ev-deck-pos { color: var(--faint); font-size: 12px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ev-hist-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.ev-hist-foot .pager { margin-top: 0; }
+.ev-per { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 12px; }
+.ev-per select { width: auto; padding: 4px 8px; font-size: 12px; border-radius: 7px; }
 .ev-ep-list { display: grid; gap: 8px; }
 .ev-ep { border: 1px solid var(--line2); border-radius: 11px; padding: 9px 13px; cursor: pointer;
   background: var(--panel2); user-select: none; }
@@ -492,7 +522,7 @@ details.ev-case summary { display: flex; align-items: center; gap: 8px; flex-wra
 .ev-ep-grid b { color: var(--txt); font-weight: 600; }
 .ev-empty { color: var(--dim); font-size: 12.5px; padding: 11px 13px; border: 1px dashed var(--line2);
   border-radius: 11px; }
-.ev-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 10px; }
+.ev-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(226px, 1fr)); gap: 10px; }
 .ev-type { border: 1px solid var(--line); border-radius: 11px; padding: 10px 13px; background: var(--panel2); }
 .ev-type.open { border-color: var(--acc); }
 .ev-type-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -501,6 +531,28 @@ details.ev-case summary { display: flex; align-items: center; gap: 8px; flex-wra
 .ev-type-d { color: var(--dim); font-size: 12px; line-height: 1.65; margin-top: 5px; }
 .ev-type-tag { font-size: 10.5px; font-weight: 600; color: var(--acc); background: var(--acc-soft); border-radius: 6px;
   padding: 1px 6px; white-space: nowrap; }
+.ev-type.t2 { border-color: var(--acc2); }
+.ev-type.t2 .ev-type-tag { color: var(--acc2); background: var(--panel3); }
+/* 评测层选择器（第一层 / 第二层 / 全部） */
+.ev-layers { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 12px; }
+.ev-layers-l { align-self: center; font-size: 12px; color: var(--dim); margin-right: 2px; }
+.ev-layer { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--dim);
+  cursor: pointer; font: inherit; text-align: left; transition: border-color .15s, background .15s; }
+.ev-layer b { font-size: 12.5px; font-weight: 600; color: var(--txt); }
+.ev-layer span { font-size: 11px; color: var(--faint); }
+.ev-layer:hover { border-color: var(--line2); }
+.ev-layer.on { border-color: var(--acc); background: var(--acc-soft); }
+.ev-layer.on b { color: var(--acc); }
+.ev-layer.t2.on { border-color: var(--acc2); background: var(--panel3); }
+.ev-layer.t2.on b { color: var(--acc2); }
+/* 评测配置：并发数输入 + 开始/中断按钮 */
+.ev-runbar { gap: 10px; }
+.ev-conc { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--dim); user-select: none; }
+.ev-conc input { width: 62px; padding: 6px 8px; font-size: 13px; font-family: var(--mono); text-align: center; border-radius: 8px; }
+.ev-cancel { color: var(--err); border-color: rgba(244, 63, 94, .45); }
+.ev-cancel:hover { background: var(--err-soft); border-color: var(--err); }
+.ev-cancel .spin { border-color: rgba(244, 63, 94, .3); border-top-color: var(--err); }
 .ev-pick { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; flex: 1 1 auto; }
 .ev-pick-a, .ev-pick-b { padding: 2px 8px; border-radius: 7px; background: var(--panel3);
   font-family: var(--mono); font-size: 11.5px; white-space: nowrap; }
@@ -509,6 +561,7 @@ details.ev-case summary { display: flex; align-items: center; gap: 8px; flex-wra
 .ev-pick-b::before { content: 'B 对照'; color: var(--acc2); margin-right: 6px; }
 #evalRows input[type="radio"] { width: auto; margin: 0; display: block; cursor: pointer; }
 #evalRows td { padding: 8px 10px; }
+#evalRows tr.ev-ck-sel td { background: var(--acc-soft); }
 #evalRows td.col-ck, #evalRows th.col-ck { padding-left: 10px; padding-right: 4px; text-align: center; }
 .ev-sub { display: block; font-size: 11px; color: var(--faint); font-weight: 400; margin-top: 2px; }
 .ev-suite-cell { white-space: normal; max-width: 200px; line-height: 1.5; font-size: 12px; }
@@ -879,52 +932,99 @@ try {
       </div>
     </div>
 
-    <div class="card">
-      <div class="sub-t ev-headrow"><span>1 · 评测端点</span>
-        <span class="ev-acts">
-          <button class="btn mini ghost" onclick="evalTestEndpoint(this)" title="GET /v1/models（不消耗 token）">测试连通</button>
-          <button class="btn mini ghost" onclick="evalEditEndpoint()">编辑</button>
-          <button class="btn mini primary" onclick="evalAddEndpoint()">新增端点</button>
-          <button class="btn mini danger-ghost" onclick="evalDelEndpoint()">删除</button>
-        </span>
-      </div>
-      <div id="evalEpList" class="ev-ep-list"></div>
-      <div id="evalEpTestOut" class="alias-line" style="margin-top:8px"></div>
-    </div>
+    <div class="ev-deck" id="evalDeck">
+      <button class="ev-deck-arrow" id="evalDeckPrev" onclick="evalSlideStep(-1)" title="上一页（←）" aria-label="上一页">《</button>
+      <div class="ev-deck-stage">
+        <div class="ev-deck-view" id="evalDeckView">
+          <div class="ev-deck-track" id="evalDeckTrack">
+            <div class="ev-slide" data-evs="0">
+              <div class="card">
+                <div class="sub-t ev-headrow"><span>1 · 评测端点</span>
+                  <span class="ev-acts">
+                    <button class="btn mini ghost" onclick="evalTestEndpoint(this)" title="先试 GET /v1/models；网关不支持时发一次极短 chat 探测">测试连通</button>
+                    <button class="btn mini ghost" onclick="evalEditEndpoint()">编辑</button>
+                    <button class="btn mini primary" onclick="evalAddEndpoint()">新增端点</button>
+                    <button class="btn mini danger-ghost" onclick="evalDelEndpoint()">删除</button>
+                  </span>
+                </div>
+                <div id="evalEpList" class="ev-ep-list"></div>
+                <div id="evalEpTestOut" class="alias-line" style="margin-top:8px"></div>
+              </div>
+            </div>
 
-    <div class="card" style="margin-top:14px">
-      <div class="sub-t ev-headrow"><span>2 · 评测配置</span></div>
-      <div id="evalTypes" class="ev-types"></div>
-      <div class="form-actions" style="margin-top:14px;margin-bottom:4px">
-        <button class="btn primary" id="evalRunBtn" onclick="evalRun()">
-          <span class="spin"></span><span class="btn-txt">开始评测</span></button>
-        <span id="evalStatus" class="status"></span>
-      </div>
-      <div id="evalOutWrap" hidden>
-        <div class="out-head"><span>评测日志（实时滚动）</span>
-          <button class="btn mini ghost" onclick="copyText(evalLogText,this)">复制</button></div>
-        <pre class="out" id="evalOutput" style="max-height:260px"></pre>
-      </div>
-    </div>
+            <div class="ev-slide" data-evs="1">
+              <div class="card">
+                <div class="sub-t ev-headrow"><span>2 · 评测配置</span></div>
+                <div class="ev-layers" id="evalLayers"></div>
+                <div id="evalTypes" class="ev-types"></div>
+                <div class="form-actions ev-runbar" style="margin-top:14px;margin-bottom:4px">
+                  <label class="ev-conc" for="evalConc" title="同时向端点发送的请求数（1–32）：越大越快，但更容易触发限流或超时">
+                    <span>并发数</span>
+                    <input type="number" id="evalConc" min="1" max="32" step="1" value="4" inputmode="numeric"
+                           onchange="evalConcChanged()" onkeydown="if(event.key==='Enter'){evalConcChanged();evalRun();}">
+                  </label>
+                  <button class="btn primary" id="evalRunBtn" onclick="evalRun()">
+                    <span class="spin"></span><span class="btn-txt">开始评测</span></button>
+                  <button class="btn ev-cancel" id="evalCancelBtn" onclick="evalCancel()" hidden
+                          title="停止调度新用例，等在途请求返回后收尾；已完成的用例与 tokens 保留">
+                    <span class="spin"></span><span class="btn-txt">中断评测</span></button>
+                  <span id="evalStatus" class="status"></span>
+                </div>
+                <div id="evalOutWrap" hidden>
+                  <div class="out-head"><span>评测日志（实时滚动）</span>
+                    <button class="btn mini ghost" onclick="copyText(evalLogText,this)">复制</button></div>
+                  <pre class="out" id="evalOutput" style="max-height:260px"></pre>
+                </div>
+              </div>
+            </div>
 
-    <div class="card" style="margin-top:14px">
-      <div class="sub-t ev-headrow"><span>3 · 评测历史与配对对比</span></div>
-      <div class="filter-bar">
-        <input id="evalFq" class="f-q" placeholder="搜索：runID / 端点 / 模型 / 状态 / 套件 / 指纹 / 通过率…" oninput="evalHistFilter()">
-        <span class="ev-pick" id="evalPickInfo"></span>
-        <button class="btn primary mini" id="evalCmpBtn" onclick="evalCompare()" disabled>开始对比</button>
-        <button class="btn mini ghost" onclick="evalClearPick()">清空选择</button>
+            <div class="ev-slide" data-evs="2">
+              <div class="card">
+                <div class="sub-t ev-headrow"><span>3 · 评测历史与配对对比</span></div>
+                <div class="filter-bar">
+                  <input id="evalFq" class="f-q" placeholder="搜索：runID / 端点 / 模型 / 状态 / 套件 / 指纹 / 通过率…" oninput="evalHistFilter()">
+                  <span class="ev-pick" id="evalPickInfo"></span>
+                  <button class="btn primary mini" id="evalCmpBtn" onclick="evalCompare()" disabled>开始对比</button>
+                  <button class="btn mini ghost" onclick="evalClearPick()">清空选择</button>
+                </div>
+                <div class="batch-bar">
+                  <button class="btn mini danger-ghost" id="evalBatchDel" onclick="evalBatchDelete()" disabled>批量删除</button>
+                  <span class="f-count" id="evalSelInfo"></span>
+                  <span class="f-count" id="evalHistCount" style="margin-left:auto"></span>
+                </div>
+                <div class="tbl-wrap">
+                  <table>
+                    <thead><tr><th style="width:28px" class="col-ck"><input type="checkbox" id="evalAll" onclick="evalToggleAll()" title="全选本页"></th><th style="width:28px" class="col-ck" title="设为 A（基线）">A</th><th style="width:28px" class="col-ck" title="设为 B（对照）">B</th><th>评测 ID / 完成时间</th><th>端点 / 模型</th><th>状态</th><th>套件</th><th>通过 / 配置</th><th>通过率</th>
+                      <th>tokens</th><th style="width:118px">操作</th></tr></thead>
+                    <tbody id="evalRows"></tbody>
+                  </table>
+                </div>
+                <div class="ev-hist-foot">
+                  <div class="pager" id="evalPager"></div>
+                  <label class="ev-per" title="每页显示条数">每页
+                    <select id="evalPer" onchange="evalHistPer(this.value)">
+                      <option value="5">5</option>
+                      <option value="10" selected>10</option>
+                      <option value="15">15</option>
+                      <option value="20">20</option>
+                      <option value="50">50</option>
+                    </select>条</label>
+                </div>
+                <div id="evalCmpOut"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ev-deck-foot">
+          <div class="ev-deck-dots" id="evalDeckDots">
+            <button class="ev-deck-dot on" data-evs="0" onclick="evalSlideGo(0)" title="1 · 评测端点" aria-label="1 · 评测端点"><i></i></button>
+            <button class="ev-deck-dot" data-evs="1" onclick="evalSlideGo(1)" title="2 · 评测配置" aria-label="2 · 评测配置"><i></i></button>
+            <button class="ev-deck-dot" data-evs="2" onclick="evalSlideGo(2)" title="3 · 评测历史与配对对比" aria-label="3 · 评测历史与配对对比"><i></i></button>
+          </div>
+          <span class="ev-deck-pos" id="evalDeckPos">1 / 3</span>
+        </div>
       </div>
-      <div class="f-count" id="evalHistCount" style="margin:0 0 6px"></div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th style="width:28px" class="col-ck" title="设为 A（基线）">A</th><th style="width:28px" class="col-ck" title="设为 B（对照）">B</th><th>评测 ID / 完成时间</th><th>端点 / 模型</th><th>状态</th><th>套件</th><th>通过 / 配置</th><th>通过率</th>
-            <th>tokens</th><th style="width:118px">操作</th></tr></thead>
-          <tbody id="evalRows"></tbody>
-        </table>
-      </div>
-      <div class="pager" id="evalPager"></div>
-      <div id="evalCmpOut"></div>
+      <button class="ev-deck-arrow" id="evalDeckNext" onclick="evalSlideStep(1)" title="下一页（→）" aria-label="下一页">》</button>
     </div>
   </section>
 
@@ -2423,12 +2523,24 @@ async function delSimRun(id) {
 /* ---------- 模型评测（evals） ---------- */
 const EVAL_SUITE_LABELS = {
   multi_if: 'Multi-IF 多轮指令', longbench_v2: 'LongBench v2 长文',
-  bfcl: 'BFCL 工具调用', jsonschema_bench: 'JSONSchemaBench'
+  bfcl: 'BFCL 工具调用', jsonschema_bench: 'JSONSchemaBench',
+  aime: 'AIME 数学 40 题', supergpqa: 'SuperGPQA 十选一', longctx_synth: '长上下文合成 10 条'
 };
-const EVAL_STATUS = {running: 'tag run', ok: 'tag ok', error: 'tag err'};
-const EVAL_HIST = { page: 1, q: '', per: 10 };
+/* 各评测层的 token / 时长估算（确认弹窗用；粗估口径：prompt 规模 + max_tokens 输出预算 × 并发 4） */
+const EVAL_EST = {
+  open: { tok: '25–35 万', min: '5–10' },
+  tier2: { tok: '45–75 万', min: '20–40' },
+  all: { tok: '70–110 万', min: '25–50' }
+};
+const EVAL_LAYER_KEY = 'inferEvalLayer';
+const EVAL_STATUS = {running: 'tag run', cancelling: 'tag run', ok: 'tag ok', error: 'tag err', cancelled: 'tag partial'};
+const EVAL_HIST = { page: 1, q: '', per: 10, sel: new Set() };
+const EVAL_PER_OPTS = [5, 10, 15, 20, 50];
+const EVAL_CONC_DEFAULT = 4, EVAL_CONC_MIN = 1, EVAL_CONC_MAX = 32;
 let evalRuns = [], evalEndpoints = [], evalJobsCache = {}, curEvalTag = null, curEvalRun = null;
-let evalCatalog = [], evalSelectedEp = '', evalPick = { a: '', b: '' };
+let evalCatalog = [], evalTiers = [], evalSelectedEp = '', evalPick = { a: '', b: '' };
+/* 评测层：上次选择记在 localStorage（刷新后保持；不可用时回退 open） */
+let evalLayer = (() => { try { return localStorage.getItem(EVAL_LAYER_KEY) || 'open'; } catch (e) { return 'open'; } })();
 let evalLogText = '', evalPolling = false;
 
 function fmtInt(n) {
@@ -2440,32 +2552,107 @@ function evalSetLog(t) {
   $('evalOutput').textContent = evalLogText;
   $('evalOutput').scrollTop = $('evalOutput').scrollHeight;
 }
+function evalLayerMeta() {
+  return evalTiers.find(t => t.spec === evalLayer) || { tier: 'tier1', spec: 'open', label: '第一层 · 公开基准', desc: '', suites: [] };
+}
+function evalLayerSuites() {
+  const m = evalLayerMeta();
+  const names = (m.suites && m.suites.length) ? m.suites : evalCatalog.map(s => s.name);
+  return evalCatalog.filter(s => names.includes(s.name));
+}
+function evalLayerCount(t) {
+  const names = t.suites || [];
+  return evalCatalog.filter(s => !names.length || names.includes(s.name)).reduce((a, s) => a + (s.default_cases || 0), 0);
+}
+function evalLayerSet(spec) {
+  evalLayer = spec;
+  try { localStorage.setItem(EVAL_LAYER_KEY, spec); } catch (e) {}
+  renderEvalLayers();
+  renderEvalTypes();
+  evalSlideSync();
+}
+function renderEvalLayers() {
+  const box = $('evalLayers');
+  if (!box) return;
+  if (!evalTiers.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<span class="ev-layers-l">评测层</span>' + evalTiers.map(t => {
+    const cls = 'ev-layer' + (t.tier === 'tier2' ? ' t2' : '') + (t.spec === evalLayer ? ' on' : '');
+    const n = evalLayerCount(t);
+    return '<button type="button" class="' + cls + '" data-spec="' + esc(t.spec) + '" onclick="evalLayerSet(\'' + esc(t.spec) + '\')"'
+      + ' aria-pressed="' + (t.spec === evalLayer ? 'true' : 'false') + '" title="' + esc(t.desc || t.label || '') + '">'
+      + '<b>' + esc(t.label || t.spec) + '</b><span>' + esc(t.desc || '') + (n ? ' · ' + n + ' 题' : '') + '</span></button>';
+  }).join('');
+}
 function renderEvalTypes() {
   const box = $('evalTypes');
-  if (!evalCatalog.length) { box.innerHTML = ''; return; }
-  box.innerHTML = evalCatalog.map(s => {
+  if (!box) return;
+  const list = evalLayerSuites();
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = list.map(s => {
     const n = s.default_cases ? (s.default_cases + ' 题') : '';
-    return '<div class="ev-type open"><div class="ev-type-h"><b>' + esc(s.short || s.label || s.name) + '</b>'
+    const cls = s.tier === 'tier2' ? 'ev-type t2' : 'ev-type open';
+    return '<div class="' + cls + '"><div class="ev-type-h"><b>' + esc(s.short || s.label || s.name) + '</b>'
       + '<span class="ev-type-code">' + esc(s.name) + '</span>'
-      + '<span class="ev-type-tag">开源基准</span>'
+      + '<span class="ev-type-tag">' + esc(s.tag || '开源基准') + '</span>'
       + '<span class="ev-type-n">' + esc(n) + '</span></div>'
       + '<div class="ev-type-d">' + esc(s.desc || s.label || '') + '</div></div>';
   }).join('');
 }
 
+/* ---------- 评测页：三块单页轮播（《 》 / 滑动 / 方向键 切换） ---------- */
+const EVAL_SLIDE = { idx: 0, drag: false, pid: null, x0: 0, y0: 0, dx: 0, moved: false };
+function evalSlideRender(idx, dx) {
+  const tr = $('evalDeckTrack');
+  const view = $('evalDeckView');
+  if (view && view.scrollLeft) view.scrollLeft = 0;   /* overflow:hidden 仍可能被焦点/查找滚动，复位避免错位 */
+  if (tr) tr.style.transform = 'translateX(calc(' + (-idx * 100) + '% + ' + (dx || 0) + 'px))';
+}
+function evalSlideSync() {
+  const sec = $('secEval'), view = $('evalDeckView'), tr = $('evalDeckTrack');
+  if (!sec || !view || !tr) return;
+  if (view.scrollLeft) view.scrollLeft = 0;
+  if (sec.hidden || !view.offsetWidth) { view.style.height = ''; return; }
+  const cur = tr.children[EVAL_SLIDE.idx];
+  if (cur && cur.offsetHeight) view.style.height = cur.offsetHeight + 'px';
+}
+function evalSlideGo(idx) {
+  const tr = $('evalDeckTrack');
+  if (!tr) return;
+  const n = tr.children.length;
+  EVAL_SLIDE.idx = Math.min(Math.max(0, idx), n - 1);
+  evalSlideRender(EVAL_SLIDE.idx, 0);
+  const dots = $('evalDeckDots');
+  if (dots) [...dots.children].forEach((b, i) => b.classList.toggle('on', i === EVAL_SLIDE.idx));
+  $('evalDeckPos').textContent = (EVAL_SLIDE.idx + 1) + ' / ' + n;
+  $('evalDeckPrev').disabled = EVAL_SLIDE.idx <= 0;
+  $('evalDeckNext').disabled = EVAL_SLIDE.idx >= n - 1;
+  evalSlideSync();
+}
+function evalSlideStep(d) {
+  if (EVAL_SLIDE.drag) return;
+  evalSlideGo(EVAL_SLIDE.idx + d);
+}
+
 async function loadEval() {
   const j = await api('/api/eval?limit=500');
-  if (!j.ok) { $('evalRows').innerHTML = emptyRow(10, '加载失败', esc(j.error)); return; }
+  if (!j.ok) { $('evalRows').innerHTML = emptyRow(11, '加载失败', esc(j.error)); return; }
   evalEndpoints = j.endpoints || [];
   evalRuns = j.runs || [];
   evalJobsCache = j.jobs || {};
   evalCatalog = j.suites || [];
+  evalTiers = j.tiers || [];
+  if (!evalTiers.some(t => t.spec === evalLayer)) {
+    let saved = '';
+    try { saved = localStorage.getItem(EVAL_LAYER_KEY) || ''; } catch (e) {}
+    evalLayer = evalTiers.some(t => t.spec === saved) ? saved : ((evalTiers[0] && evalTiers[0].spec) || 'open');
+  }
   setBadge('badgeEval', evalRuns.length);
   /* 端点：保持上次选中；没有就选第一个 */
   if (!evalSelectedEp || !evalEndpoints.some(e => e.name === evalSelectedEp)) {
     evalSelectedEp = evalEndpoints.length ? evalEndpoints[0].name : '';
   }
   renderEvalEndpoints();
+  renderEvalLayers();
   renderEvalTypes();
   /* A/B 选择：保持有效；默认取最新两条（B=最新，A=次新） */
   const ids = evalRuns.map(r => r.id);
@@ -2476,13 +2663,18 @@ async function loadEval() {
   updateEvalPickUi();
   renderEvalRuns();
   /* 运行中的任务 → 续上轮询 */
-  const running = Object.entries(evalJobsCache).find(([, x]) => x.status === 'running');
+  const running = Object.entries(evalJobsCache).find(([, x]) => x.status === 'running' || x.status === 'cancelling');
   if (running && !evalPolling) {
     curEvalTag = running[0];
     $('evalOutWrap').hidden = false;
     evalSetLog((running[1].log_tail || []).join('\n'));
+    evalSetRunButtons(running[1].status);
     evalPollJob();
+  } else if (!running && !evalPolling) {
+    curEvalTag = null;
+    evalSetRunButtons('idle');
   }
+  evalSlideSync();
 }
 
 /* ---------- 端点：已配置路径卡片 + 弹窗配置 ---------- */
@@ -2596,45 +2788,132 @@ async function evalTestEndpoint(btn) {
   }
 }
 
+/* ---------- 并发数（1–32，记忆到 localStorage） + 开始/中断按钮状态 ---------- */
+function evalConcClamp(v) {
+  let n = parseInt(v, 10);
+  if (isNaN(n)) n = EVAL_CONC_DEFAULT;
+  return Math.min(EVAL_CONC_MAX, Math.max(EVAL_CONC_MIN, n));
+}
+function evalConc() {
+  const el = $('evalConc');
+  return evalConcClamp(el ? el.value : EVAL_CONC_DEFAULT);
+}
+function evalConcSave() {
+  try { localStorage.setItem('inferSotaEvalConc', String(evalConc())); } catch (e) {}
+}
+function evalConcChanged() {
+  const el = $('evalConc');
+  if (!el) return;
+  el.value = String(evalConcClamp(el.value));
+  evalConcSave();
+}
+function evalConcInit() {
+  const el = $('evalConc');
+  if (!el) return;
+  let v = EVAL_CONC_DEFAULT;
+  try {
+    const s = localStorage.getItem('inferSotaEvalConc');
+    if (s != null && s !== '') v = evalConcClamp(s);
+  } catch (e) {}
+  el.value = String(v);
+  evalConcSave();
+}
+function evalSetRunButtons(state) {
+  /* state: idle | starting | running | cancelling */
+  const runBtn = $('evalRunBtn'), cancelBtn = $('evalCancelBtn');
+  const busy = (state === 'running' || state === 'cancelling');
+  if (runBtn) {
+    runBtn.disabled = (state === 'starting' || busy);
+    runBtn.classList.toggle('loading', state === 'starting');
+  }
+  if (cancelBtn) {
+    cancelBtn.hidden = !busy;
+    cancelBtn.disabled = (state === 'cancelling');
+    cancelBtn.classList.toggle('loading', state === 'cancelling');
+    const txt = cancelBtn.querySelector('.btn-txt');
+    if (txt) txt.textContent = state === 'cancelling' ? '中断中…' : '中断评测';
+  }
+}
+
 async function evalRun() {
   const endpoint = evalSelectedEp;
   if (!endpoint) { toast('先选择或新增端点', 'err'); return; }
-  const total = evalCatalog.reduce((a, s) => a + (s.default_cases || 0), 0);
-  const ok = await askConfirm('开始评测？端点 ' + endpoint + ' · ' + evalCatalog.length + ' 个开源基准共 '
-    + total + ' 题（seed 0 / repeat 1 / 并发 4 / 温度取端点配置）。预计消耗约 25–35 万 tokens、耗时 5–10 分钟。', '开始评测');
+  const concEl = $('evalConc');
+  const conc = evalConc();
+  if (concEl) concEl.value = String(conc);
+  evalConcSave();
+  const meta = evalLayerMeta();
+  const list = evalLayerSuites();
+  const total = list.reduce((a, s) => a + (s.default_cases || 0), 0);
+  const est = EVAL_EST[evalLayer] || (meta.tier === 'tier2' ? EVAL_EST.tier2 : EVAL_EST.open);
+  const ok = await askConfirm('开始评测？端点 ' + endpoint + ' · ' + (meta.label || '第一层 · 公开基准') + ' ' + list.length + ' 个套件共 '
+    + total + ' 题（seed 0 / repeat 1 / 并发 ' + conc + ' / 温度取端点配置）。预计消耗约 ' + est.tok + ' tokens、耗时 ' + est.min
+    + ' 分钟；开始后可随时点「中断评测」（已完成用例保留）。', '开始评测');
   if (!ok) return;
   $('evalOutWrap').hidden = false;
   evalSetLog('');
-  $('evalRunBtn').disabled = true;
+  evalSetRunButtons('starting');
   const st = $('evalStatus'); st.className = 'status run'; st.textContent = '启动中…';
-  const j = await api('/api/eval/run', {method: 'POST', body: JSON.stringify({endpoint: endpoint, suites: 'open'})});
-  $('evalRunBtn').disabled = false;
-  if (!j.ok) { st.className = 'status err'; st.textContent = '✗ ' + j.error; toast('启动失败: ' + j.error, 'err'); return; }
+  let j;
+  try {
+    j = await api('/api/eval/run', {method: 'POST', body: JSON.stringify({endpoint: endpoint, suites: meta.spec || 'open', conc: conc})});
+  } catch (e) { j = {ok: false, error: String(e)}; }
+  if (!j.ok) {
+    evalSetRunButtons('idle');
+    st.className = 'status err'; st.textContent = '✗ ' + j.error;
+    toast('启动失败: ' + j.error, 'err');
+    return;
+  }
   curEvalTag = j.tag;
-  toast('评测已启动（' + j.tag + '）', 'ok');
+  toast('评测已启动（' + j.tag + (j.conc ? ' · 并发 ' + j.conc : '') + '）', 'ok');
+  evalPollJob();
+}
+
+async function evalCancel() {
+  if (!curEvalTag) { toast('当前没有运行中的评测', 'err'); return; }
+  const ok = await askConfirm('中断当前评测？已完成的用例与 tokens 会保留并落库；在途请求返回后停止，不再发起新请求。', '中断评测');
+  if (!ok) return;
+  let j;
+  try {
+    j = await api('/api/eval/jobs/' + encodeURIComponent(curEvalTag) + '/cancel', {method: 'POST', body: JSON.stringify({})});
+  } catch (e) { j = {ok: false, error: String(e)}; }
+  if (!j.ok) { toast('中断失败: ' + j.error, 'err'); evalPollJob(); return; }
+  toast('已请求中断，等待在途请求结束…', 'ok');
+  const st = $('evalStatus'); st.className = 'status run'; st.textContent = '正在中断…（等待在途请求结束并落库）';
+  evalSetRunButtons('cancelling');
   evalPollJob();
 }
 
 async function evalPollJob() {
-  if (!curEvalTag) { evalPolling = false; return; }
+  if (!curEvalTag) { evalPolling = false; evalSetRunButtons('idle'); return; }
   const j = await api('/api/eval/jobs');
   const job = (j.jobs || {})[curEvalTag];
-  if (!j.ok || !job) { curEvalTag = null; evalPolling = false; return; }
+  if (!j.ok || !job) { curEvalTag = null; evalPolling = false; evalSetRunButtons('idle'); return; }
   evalSetLog((job.log_tail || []).join('\n'));
   const st = $('evalStatus');
-  if (job.status === 'running') {
+  if (job.status === 'running' || job.status === 'cancelling') {
     evalPolling = true;
+    evalSetRunButtons(job.status);
     st.className = 'status run';
-    st.textContent = '评测运行中…（已输出 ' + (job.n_lines || 0) + ' 行日志）';
-    setTimeout(evalPollJob, 2000);
+    st.textContent = job.status === 'cancelling'
+      ? '正在中断…（等待在途请求结束并落库）'
+      : '评测运行中…（已输出 ' + (job.n_lines || 0) + ' 行日志，可随时中断）';
+    setTimeout(evalPollJob, job.status === 'cancelling' ? 1000 : 2000);
     return;
   }
   evalPolling = false;
   curEvalTag = null;
+  evalSetRunButtons('idle');
   if (job.status === 'ok') {
     st.className = 'status ok';
     st.textContent = '✓ 评测完成 ' + (job.run_id || '');
     toast('✓ 评测完成 ' + (job.run_id || ''), 'ok');
+    await loadEval();
+    if (job.run_id && evalRuns.some(r => r.id === job.run_id)) showEvalRun(job.run_id);
+  } else if (job.status === 'cancelled') {
+    st.className = 'status';
+    st.textContent = '■ 已中断 ' + (job.run_id || '') + '（已完成用例与 tokens 已保留）';
+    toast('■ 评测已中断 ' + (job.run_id || ''), 'ok');
     await loadEval();
     if (job.run_id && evalRuns.some(r => r.id === job.run_id)) showEvalRun(job.run_id);
   } else {
@@ -2673,13 +2952,23 @@ function evalHistPage(p) {
   renderEvalRuns();
 }
 
+function evalHistPer(v) {
+  const n = parseInt(v, 10);
+  EVAL_HIST.per = EVAL_PER_OPTS.includes(n) ? n : 10;
+  EVAL_HIST.page = 1;
+  renderEvalRuns();
+}
+
 function evalHistRowHtml(r) {
   const t = (r.summary || {}).totals || {};
   const cfg = r.config || {};
   const job = Object.values(evalJobsCache).find(x => x.run_id === r.id);
   const suiteNames = (r.suites || []).map(s => (evalCatalog.find(c => c.name === s) || {}).short || EVAL_SUITE_LABELS[s] || s).join('、');
-  const inA = evalPick.a === r.id, inB = evalPick.b === r.id;
-  return '<tr' + ((inA || inB) ? ' class="sel"' : '') + '>'
+  const inA = evalPick.a === r.id, inB = evalPick.b === r.id, inSel = EVAL_HIST.sel.has(r.id);
+  const trCls = (inA || inB ? 'sel' : '') + (inSel ? ' ev-ck-sel' : '');
+  return '<tr' + (trCls.trim() ? ' class="' + trCls.trim() + '"' : '') + '>'
+    + '<td class="col-ck"><input type="checkbox" data-evck="1" data-id="' + esc(r.id) + '"'
+    + (inSel ? ' checked' : '') + ' title="勾选用于批量删除"></td>'
     + '<td class="col-ck"><input type="radio" name="evalCmpA" data-evpick="a" data-id="' + esc(r.id) + '"'
     + (inA ? ' checked' : '') + ' title="设为 A（基线）"></td>'
     + '<td class="col-ck"><input type="radio" name="evalCmpB" data-evpick="b" data-id="' + esc(r.id) + '"'
@@ -2688,7 +2977,7 @@ function evalHistRowHtml(r) {
     + '<span class="ev-sub">' + esc(r.finished_at || r.started_at || '-') + '</span></td>'
     + '<td>' + esc(r.endpoint || '-') + '<span class="ev-sub mono">' + esc(r.model || '-') + '</span></td>'
     + '<td><span class="' + (EVAL_STATUS[r.status] || 'tag') + '"><i class="dot"></i>' + esc(r.status) + '</span>'
-    + (job && job.status === 'running' ? ' <span class="spin show"></span>' : '') + '</td>'
+    + (job && (job.status === 'running' || job.status === 'cancelling') ? ' <span class="spin show"></span>' : '') + '</td>'
     + '<td class="ev-suite-cell">' + esc(suiteNames || '-') + '</td>'
     + '<td>' + (t.cases ? (t.passed + '/' + t.cases) : '-')
     + '<span class="ev-sub mono" title="seed / limit / repeat">s' + f(cfg.seed) + ' · l' + (cfg.limit || 'all') + ' · r' + f(cfg.repeat) + '</span></td>'
@@ -2699,27 +2988,85 @@ function evalHistRowHtml(r) {
     + '</tr>';
 }
 
+function evalHistView() {
+  return evalHistFiltered().slice((EVAL_HIST.page - 1) * EVAL_HIST.per, EVAL_HIST.page * EVAL_HIST.per);
+}
+
+function syncEvalAllCk(view) {
+  const all = $('evalAll');
+  if (!all) return;
+  all.disabled = !view.length;
+  all.checked = view.length > 0 && view.every(r => EVAL_HIST.sel.has(r.id));
+  all.indeterminate = !all.checked && view.some(r => EVAL_HIST.sel.has(r.id));
+}
+
+function updateEvalSelUi() {
+  const n = EVAL_HIST.sel.size;
+  const info = $('evalSelInfo'), btn = $('evalBatchDel');
+  if (info) info.textContent = n ? '已选 ' + n + ' 条' : '';
+  if (btn) { btn.disabled = n === 0; btn.textContent = n ? '批量删除（' + n + '）' : '批量删除'; }
+}
+
+function evalToggleAll() {
+  const view = evalHistView();
+  const on = $('evalAll').checked;
+  view.forEach(r => { if (on) EVAL_HIST.sel.add(r.id); else EVAL_HIST.sel.delete(r.id); });
+  renderEvalRuns();
+}
+
+async function evalBatchDelete() {
+  const ids = [...EVAL_HIST.sel];
+  if (!ids.length) return;
+  if (!(await askConfirm('批量删除 ' + ids.length + ' 条评测记录？（含逐用例轨迹 data/evals/<id>/，不可恢复）', '删除'))) return;
+  let ok = 0, fail = 0;
+  for (const id of ids) {
+    try {
+      const j = await api('/api/eval/' + encodeURIComponent(id) + '/delete', {method: 'POST'});
+      if (j.ok) ok++; else fail++;
+    } catch (e) { fail++; }
+  }
+  EVAL_HIST.sel.clear();
+  if (ids.includes(evalPick.a) || ids.includes(evalPick.b)) {
+    if (ids.includes(evalPick.a)) evalPick.a = '';
+    if (ids.includes(evalPick.b)) evalPick.b = '';
+    $('evalCmpOut').innerHTML = '';
+  }
+  updateEvalPickUi();
+  toast((ok ? '已删除 ' + ok + ' 条' : '') + (fail ? '，失败 ' + fail + ' 条' : ''), fail ? 'err' : 'ok');
+  await loadEval();
+}
+
 function renderEvalRuns() {
   const rows = evalHistFiltered();
+  const q = EVAL_HIST.q.trim();
+  /* 勾选只保留在当前筛选结果内 */
+  const ids = rows.map(r => r.id);
+  [...EVAL_HIST.sel].forEach(id => { if (!ids.includes(id)) EVAL_HIST.sel.delete(id); });
   const per = EVAL_HIST.per;
   const pages = Math.max(1, Math.ceil(rows.length / per));
   if (EVAL_HIST.page > pages) EVAL_HIST.page = pages;
   if (EVAL_HIST.page < 1) EVAL_HIST.page = 1;
   const view = rows.slice((EVAL_HIST.page - 1) * per, EVAL_HIST.page * per);
-  const q = EVAL_HIST.q.trim();
   $('evalHistCount').textContent = '共 ' + rows.length + ' 条' + (q ? '（从 ' + evalRuns.length + ' 条中筛选）' : '')
     + ' · 每页 ' + per + ' 条 · 第 ' + EVAL_HIST.page + ' / ' + pages + ' 页';
+  const perSel = $('evalPer');
+  if (perSel && String(perSel.value) !== String(per)) perSel.value = String(per);
+  const done = () => { syncEvalAllCk([]); updateEvalSelUi(); if (!$('secEval').hidden) evalSlideSync(); };
   if (!evalRuns.length) {
-    $('evalRows').innerHTML = emptyRow(10, '暂无评测记录', '在上方选择端点后点「开始评测」');
+    $('evalRows').innerHTML = emptyRow(11, '暂无评测记录', '在上方选择端点后点「开始评测」');
     $('evalPager').innerHTML = '';
+    done();
     return;
   }
   if (!rows.length) {
-    $('evalRows').innerHTML = emptyRow(10, '没有匹配的评测记录', '换个关键词试试');
+    $('evalRows').innerHTML = emptyRow(11, '没有匹配的评测记录', '换个关键词试试');
     $('evalPager').innerHTML = '';
+    done();
     return;
   }
   $('evalRows').innerHTML = view.map(evalHistRowHtml).join('');
+  syncEvalAllCk(view);
+  updateEvalSelUi();
   let h = '';
   if (pages > 1) {
     const btn = (label, p, dis) => '<button class="pg-btn" data-evpg="' + p + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
@@ -2734,6 +3081,7 @@ function renderEvalRuns() {
     h += btn('»', EVAL_HIST.page + 1, EVAL_HIST.page >= pages);
   }
   $('evalPager').innerHTML = h;
+  if (!$('secEval').hidden) evalSlideSync();
 }
 
 function updateEvalPickUi() {
@@ -2801,6 +3149,11 @@ function evalOverviewHtml(r) {
   h += fact('请求数', fmtInt(t.requests));
   h += fact('平均延迟', fmtN(t.avg_latency_s, 2) + 's <span class="faint">/ 题</span>');
   h += fact('墙钟耗时', fmtDur(s.duration_s));
+  if (r.status === 'cancelled' || s.cancelled) {
+    const done = (s.completed_cases != null ? s.completed_cases : (t.cases || 0));
+    const planN = (s.planned_cases != null ? s.planned_cases : (t.cases || 0));
+    h += fact('中断', '<b style="color:var(--warn)">已中断</b>（完成 ' + f(done) + ' / ' + f(planN) + ' 题）');
+  }
   if (t.est_cost != null) h += fact('估算成本', '¥' + fmtN(t.est_cost, 4));
   h += fact('错误 / 不支持 / 截断', (t.errors || 0) + ' / ' + (t.unsupported || 0) + ' / ' + (t.truncated || 0));
   h += '</div>';
@@ -3023,6 +3376,15 @@ $('evalRows').addEventListener('click', e => {
   else if (b.dataset.act === 'edel') delEvalRun(b.dataset.id);
 });
 $('evalRows').addEventListener('change', e => {
+  const ckSel = e.target.closest('input[data-evck]');
+  if (ckSel) {
+    if (ckSel.checked) EVAL_HIST.sel.add(ckSel.dataset.id); else EVAL_HIST.sel.delete(ckSel.dataset.id);
+    const tr = ckSel.closest('tr');
+    if (tr) tr.classList.toggle('ev-ck-sel', ckSel.checked);
+    syncEvalAllCk(evalHistView());
+    updateEvalSelUi();
+    return;
+  }
   const ck = e.target.closest('input[data-evpick]');
   if (!ck) return;
   evalPickChanged(ck.dataset.evpick, ck.dataset.id);
@@ -3032,6 +3394,67 @@ $('evalPager').addEventListener('click', e => {
   if (!b || b.disabled) return;
   evalHistPage(parseInt(b.dataset.evpg, 10));
 });
+/* 轮播手势：按住横向拖动 / 滑动切换（触屏与鼠标都可），高度跟随当前页 */
+(function initEvalDeck() {
+  const view = $('evalDeckView'), tr = $('evalDeckTrack');
+  if (!view || !tr) return;
+  view.addEventListener('pointerdown', e => {
+    EVAL_SLIDE.moved = false;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest('input, textarea, select, button, a, summary, label')) return;
+    EVAL_SLIDE.pid = e.pointerId;
+    EVAL_SLIDE.x0 = e.clientX; EVAL_SLIDE.y0 = e.clientY;
+    EVAL_SLIDE.dx = 0; EVAL_SLIDE.drag = false;
+  });
+  view.addEventListener('pointermove', e => {
+    if (EVAL_SLIDE.pid !== e.pointerId) return;
+    const dx = e.clientX - EVAL_SLIDE.x0, dy = e.clientY - EVAL_SLIDE.y0;
+    if (!EVAL_SLIDE.drag) {
+      if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      EVAL_SLIDE.drag = true;
+      try { view.setPointerCapture(e.pointerId); } catch (err) {}
+      tr.classList.add('dragging');
+      view.classList.add('dragging');
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.removeAllRanges) sel.removeAllRanges();
+    }
+    const n = tr.children.length;
+    let d = dx;
+    if ((EVAL_SLIDE.idx <= 0 && d > 0) || (EVAL_SLIDE.idx >= n - 1 && d < 0)) d *= 0.3;
+    EVAL_SLIDE.dx = d;
+    EVAL_SLIDE.moved = true;
+    evalSlideRender(EVAL_SLIDE.idx, d);
+  });
+  const endDrag = e => {
+    if (EVAL_SLIDE.pid !== e.pointerId) return;
+    EVAL_SLIDE.pid = null;
+    if (!EVAL_SLIDE.drag) return;
+    EVAL_SLIDE.drag = false;
+    tr.classList.remove('dragging');
+    view.classList.remove('dragging');
+    try { view.releasePointerCapture(e.pointerId); } catch (err) {}
+    const th = Math.min(120, Math.max(48, view.offsetWidth * 0.12));
+    const dx = EVAL_SLIDE.dx;
+    EVAL_SLIDE.dx = 0;
+    let target = EVAL_SLIDE.idx;
+    if (e.type === 'pointerup') {
+      if (dx <= -th) target = EVAL_SLIDE.idx + 1;
+      else if (dx >= th) target = EVAL_SLIDE.idx - 1;
+    }
+    evalSlideGo(target);
+  };
+  view.addEventListener('pointerup', endDrag);
+  view.addEventListener('pointercancel', endDrag);
+  /* 拖动结束后浏览器可能补发 click，吞掉以避免误触卡片/链接 */
+  view.addEventListener('click', e => {
+    if (EVAL_SLIDE.moved) { e.preventDefault(); e.stopPropagation(); EVAL_SLIDE.moved = false; }
+  }, true);
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => { if (!EVAL_SLIDE.drag) evalSlideSync(); });
+    [...tr.children].forEach(s => ro.observe(s));
+  }
+  evalSlideGo(0);
+})();
 $('aliasText').addEventListener('click', e => {
   const c = e.target.closest('.alias-chip');
   if (c) { $('aliasInput').value = c.dataset.alias; $('aliasInput').focus(); }
@@ -3040,7 +3463,18 @@ $('histFilter').addEventListener('input', renderHistory);
 $('aliasInput').addEventListener('keydown', e => { if (e.key === 'Enter') register(); });
 $('pwdInput').addEventListener('keydown', e => { if (e.key === 'Enter') register(); });
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape') {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const sec = $('secEval');
+      if (!sec || sec.hidden) return;
+      if (document.querySelector('.modal-back.open') || $('confirmBack').classList.contains('open')) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      evalSlideStep(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+    return;
+  }
   if ($('confirmBack').classList.contains('open')) { cfDone(false); return; }
   if ($('evalEpModal').classList.contains('open')) { closeEvalEpModal(); return; }
   if ($('evalModal').classList.contains('open')) { closeEvalModal(); return; }
@@ -3063,10 +3497,11 @@ function switchMain(name) {
     if (btn) btn.classList.toggle('active', key === name);
   });
   try { localStorage.setItem('inferSotaMainTab', name); } catch (err) {}
-  if (name === 'eval') loadEval();
+  if (name === 'eval') { loadEval(); evalSlideSync(); }
 }
 
 refreshAll();
+evalConcInit();
 loadSimTargets(); loadSimVersions(); loadSim(); loadEval();
 try { switchMain(localStorage.getItem('inferSotaMainTab') || 'reg'); } catch (err) { switchMain('reg'); }
 </script>

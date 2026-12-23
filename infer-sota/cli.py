@@ -74,11 +74,13 @@ HELP = """命令:
   eval-list [端点]            评测运行历史列表
   eval-show <runID> [--failures]  展示某次评测（--failures 列出未通过用例）
   eval-del <runID>            删除某次评测（含轨迹文件 data/evals/<runID>/）
+  eval-repair [runID]         按原始轨迹 data/evals/<runID>/*.jsonl 补建缺失的逐用例记录
+                              （runID 省略 = 检查全部 run；用于摘要有用量但详情无用例的记录）
   eval-compare <A> <B>        两次评测按用例配对对比（A=基线, B=对照）
   eval-endpoints              列出已配置的评测端点（api_key 脱敏）
   eval-endpoint-add <名称> ... 新增/更新评测端点（见下）
   eval-endpoint-del <名称>    删除评测端点
-  eval-endpoint-test <名称>   连通性测试（GET /v1/models，不消耗 token）
+  eval-endpoint-test <名称>   连通性测试（先 GET /v1/models；网关不支持时发一次极短 chat 探测）
   web [端口]                  启动本地 Web 控制台（默认 5000，Ctrl+C 退出）
   quit / exit                 退出
 
@@ -104,20 +106,28 @@ bench 选项:
 
 EVAL_HELP = """
 eval 选项（端点来自 config/endpoints.json 或 eval-endpoint-add；见 eval-endpoints）:
-  --suite all                 套件：all / open（默认，= 4 个公开基准 55 题）/ 逗号列表
-                                  multi_if(16, 8语×2段, 3轮且末轮≥4指令难子集),
-                                  longbench_v2(8, short 档 ≤80K 字符/题),
-                                  bfcl(20, multiple 4/parallel 2/parallel_multiple 12/irrelevance 2),
-                                  jsonschema_bench(11, github_ultra 6 + 大号 github_hard 5) = 55
+  --suite <层|套件|列表>      套件（默认 open = 第一层 4 个公开基准 55 题）:
+                                  open（别名 tier1/layer1）第一层 · 公开基准 55 题:
+                                      multi_if(16, 8语×2段, 3轮且末轮≥4指令难子集),
+                                      longbench_v2(8, short 档 ≤80K 字符/题),
+                                      bfcl(20, multiple 4/parallel 2/parallel_multiple 12/irrelevance 2),
+                                      jsonschema_bench(11, github_ultra 6 + 大号 github_hard 5)
+                                  tier2（别名 layer2）第二层 · 数学/知识/长上下文 90 题:
+                                      aime(40, 2022–2024 六套卷 7/7/7/7/6/6 固定题，整数答案精确匹配),
+                                      supergpqa(40, 按 seed 分层抽学科，10 选 1 字母精确匹配),
+                                      longctx_synth(10, 16k–64k token 合成文档：4 码召回×4 /
+                                                    高频词 top3×3 / 账本金额求和×3)
+                                  all = 7 套 145 题；也可写逗号列表（套件名或分组名混写，按序去重）
                                   首次使用会自动下载基准数据到 data/bench_cache/
-                                  （LongBench v2 约 465MB，其余 ~20MB），也可先跑
-                                  python -m evals.bench_data prefetch 预取
+                                  （LongBench v2 约 465MB、SuperGPQA 约 24MB、AIME 约 0.3MB、其余 ~20MB），
+                                  也可先跑 python -m evals.bench_data prefetch 预取；longctx_synth 无需数据
   --limit N                   每个套件只取前 N 题（小规模冒烟/控预算）
   --repeat N                  每个用例重复采样 N 次（测方差/稳定性，默认 1）
-  --seed N                    抽样种子（默认 0；同种子同指纹可逐题配对对比）
+  --seed N                    抽样种子（默认 0；同种子同指纹可逐题配对对比；
+                                  aime 固定 40 题不随 seed 变，supergpqa/longctx_synth 内容随 seed 变）
   --conc N                    并发请求数（默认 4）
   --timeout N                 单请求超时秒（默认 600）
-  --dry                       只构建用例并打印计划，不请求端点、不落库
+  --dry                       只构建用例并打印计划与数据集指纹，不请求端点、不落库
   --temperature 0.0           覆盖端点温度
   --endpoint-name <名称>      也可用 eval --endpoint-name <名称>
 说明: 打分全部程序化（不依赖 LLM judge，不看 reasoning，只看 content/tool_calls）；
@@ -125,9 +135,13 @@ eval 选项（端点来自 config/endpoints.json 或 eval-endpoint-add；见 eva
       通过 = 最后一轮累积指令 strict 全满足）；BFCL = 官方 AST checker（irrelevance 子项
       判「不发起 tool_call」）；LongBench v2 = 选项 EM（通过 = 抽到字母且与答案一致）；
       JSONSchemaBench = 按 schema $schema 选 draft 的 jsonschema 严格校验（0.2 可解析 +
-      0.8 合规；通过 = 二者皆满足且未截断）；不启用约束解码/response_format。
-      结果落库 eval_runs/eval_cases，逐用例轨迹（含原始回复）写 data/evals/<runID>/<套件>.jsonl；
-      通过 = strict 全部约束满足；score = 部分分；估算成本仅在端点配置了 price_in/price_out 时给出。
+      0.8 合规；通过 = 二者皆满足且未截断）；AIME = 抽最终整数（\\boxed{} 等）精确相等；
+      SuperGPQA = 抽最终选项字母（A–J）精确相等；longctx_synth = niah 4 码命中数/4、
+      fwe 按位命中/3、agg 金额精确到分；三者截断（finish_reason=length）均判失败。
+      不启用约束解码/response_format。
+      结果落库 eval_runs/eval_cases，逐用例轨迹（含原始回复）写 data/evals/<runID>/<套件>.jsonl
+      （长 prompt >12000 字符只存 sha256/长度，不存原文）；通过 = strict 全部约束满足；
+      score = 部分分；估算成本仅在端点配置了 price_in/price_out 时给出。
       数据缓存目录默认 data/bench_cache/（gitignored，可用 INFER_SOTA_BENCH_CACHE 覆盖）；
       INFER_SOTA_OFFLINE=1 时缺数据直接报错而不联网下载。
 
@@ -743,6 +757,19 @@ class Cli:
             return
         print("[ok] 已删除 %s（含轨迹文件）" % rid)
 
+    def cmd_eval_repair(self, args):
+        pos = [a for a in args if not a.startswith("-")]
+        rid = pos[0] if pos else None
+        try:
+            r = self.eval_svc.repair_cases(rid, log=lambda m: None)
+        except Exception as e:
+            print("[x] 补建失败: %r" % (e,))
+            return
+        if not r["inserted"]:
+            print("（无需补建：没有缺失的逐用例记录）")
+            return
+        print("[ok] 已按原始轨迹补建 %d 条逐用例记录（%d 个 run）" % (r["inserted"], r["runs"]))
+
     def cmd_eval_compare(self, args):
         pos = [a for a in args if not a.startswith("-")]
         if len(pos) < 2:
@@ -823,11 +850,15 @@ class Cli:
             print("[x] %s" % e)
             return
         if r["ok"]:
-            print("[ok] %s 连通（HTTP %s，%.2fs），模型列表: %s" % (
-                args[0], r["status_code"], r["latency_s"] or 0.0,
-                ", ".join(r["models"][:12]) or "-"))
+            if r.get("method") == "chat":
+                print("[ok] %s 连通（HTTP %s，%.2fs；chat 探测；/v1/models 不可用）回复: %s" % (
+                    args[0], r["status_code"], r["latency_s"] or 0.0, r.get("reply") or "-"))
+            else:
+                print("[ok] %s 连通（HTTP %s，%.2fs；GET /v1/models），模型列表: %s" % (
+                    args[0], r["status_code"], r["latency_s"] or 0.0,
+                    ", ".join(r["models"][:12]) or "-"))
         else:
-            print("[x] %s 不可用: HTTP %s %s" % (args[0], r.get("status_code"), r.get("error")))
+            print("[x] %s 不可用: %s" % (args[0], r.get("error") or ("HTTP %s" % r.get("status_code"))))
 
     # ---------- 辅助 ----------
     def _offer_password(self, retry):
@@ -937,6 +968,8 @@ class Cli:
                 self.cmd_eval_show(args)
             elif cmd in ("eval-del", "evaldelete"):
                 self.cmd_eval_del(args)
+            elif cmd in ("eval-repair", "evalrepair"):
+                self.cmd_eval_repair(args)
             elif cmd in ("eval-compare", "evalcompare"):
                 self.cmd_eval_compare(args)
             elif cmd in ("eval-endpoints", "evalendpoints"):
@@ -1051,6 +1084,8 @@ def build_parser():
     p.add_argument("opts", nargs=argparse.REMAINDER)
     p = sub.add_parser("eval-del", help="删除某次评测（含轨迹文件）")
     p.add_argument("opts", nargs=argparse.REMAINDER)
+    p = sub.add_parser("eval-repair", help="按原始轨迹补建缺失的逐用例记录")
+    p.add_argument("opts", nargs=argparse.REMAINDER)
     p = sub.add_parser("eval-compare", help="两次评测按用例配对对比")
     p.add_argument("opts", nargs=argparse.REMAINDER)
     p = sub.add_parser("eval-endpoints", help="列出评测端点")
@@ -1066,7 +1101,7 @@ def build_parser():
     return ap
 
 
-_EVAL_CMDS = ("eval", "eval-list", "eval-show", "eval-del", "eval-compare",
+_EVAL_CMDS = ("eval", "eval-list", "eval-show", "eval-del", "eval-repair", "eval-compare",
               "eval-endpoints", "eval-endpoint-add", "eval-endpoint-del",
               "eval-endpoint-test")
 
@@ -1133,6 +1168,8 @@ def main(argv=None):
         cli.cmd_eval_show(ns.opts)
     elif ns.cmd == "eval-del":
         cli.cmd_eval_del(ns.opts)
+    elif ns.cmd == "eval-repair":
+        cli.cmd_eval_repair(ns.opts)
     elif ns.cmd == "eval-compare":
         cli.cmd_eval_compare(ns.opts)
     elif ns.cmd == "eval-endpoints":
