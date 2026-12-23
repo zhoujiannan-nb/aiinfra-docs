@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1180" viewBox="0 0 1900 1180">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #222; }
+    .h1 { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 12px; fill: #666; }
+    .lane { font-size: 15px; font-weight: 700; fill: #15417e; }
+    .lbl { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .lbl2 { font-size: 10px; fill: #555; text-anchor: middle; }
+    .note { font-size: 11px; fill: #666; }
+    .math { font-size: 14px; font-family: 'Cambria Math', 'Times New Roman', 'Microsoft YaHei', serif; fill: #222; }
+    .comp { fill: #FFF3D6; stroke: #333; stroke-width: 2; }
+    .tens { fill: #DCE8F7; stroke: #333; stroke-width: 2; }
+    .pos { fill: #E8DEF5; stroke: #7E57C2; stroke-width: 2; }
+    .mergec { fill: #FFE9B8; stroke: #333; stroke-width: 2; }
+    .hero { fill: #DCE8F7; stroke: #333; stroke-width: 3; }
+    .white { fill: #fff; stroke: #333; stroke-width: 2; }
+    .flow { stroke: #333; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+  </style>
+
+  <rect width="1900" height="1180" fill="#fff"/>
+
+  <text class="h1" x="60" y="48">Indexer 检索 —— 只用 K_index 打分，top-512 之后按位置带出 K 和 V</text>
+  <text class="sub" x="60" y="76">打分空间 128 维（fp4）· 正式空间 512 维（latent 既是 K 也是 V）· V 全程不参与打分 · 历史 token 数 S · 压缩位置数 N</text>
+
+  <!-- ============ 历史 KV 从哪来 ============ -->
+  <rect class="hero" x="420" y="100" width="660" height="56"/>
+  <text class="lbl" x="750" y="124">历史 KV = 滑窗 128 + 压缩 N</text>
+  <text class="lbl2" x="750" y="144">滑窗 [128, 512] 每层私有 · 压缩 [N, 512] 跨层共享 · 一条 latent 既当 K 也当 V（尾 64 RoPE）</text>
+
+  <path class="flow" d="M750,156 L750,176"/>
+
+  <rect class="hero" x="420" y="180" width="660" height="56"/>
+  <text class="lbl" x="750" y="204">Compressor：每 r 个 token → 1 个压缩 latent [N, 512]</text>
+  <text class="lbl2" x="750" y="224">r=2（层 2-19）→ N=S/2 · r=1（层 20+）→ N=S · 仅层 2/8/14/20 计算 · fp4×16</text>
+
+  <path class="flow" d="M645,236 L645,262 L280,262 L280,288"/>
+  <path class="flow" d="M855,236 L855,262 L1220,262 L1220,288"/>
+
+  <!-- ============ ① 索引支 ============ -->
+  <text class="lane" x="80" y="242">① 索引支：从 latent 投出 128 维 K_index</text>
+
+  <rect class="comp" x="80" y="292" width="400" height="48"/>
+  <text class="lbl" x="280" y="321">wk：Linear(512 → 128)</text>
+  <path class="flow" d="M280,340 L280,366"/>
+
+  <rect class="comp" x="80" y="370" width="400" height="48"/>
+  <text class="lbl" x="280" y="399">k_norm（RMSNorm）</text>
+  <path class="flow" d="M280,418 L280,444"/>
+
+  <rect class="pos" x="80" y="448" width="400" height="60"/>
+  <text class="lbl" x="280" y="472">尾 64 维 RoPE</text>
+  <text class="lbl2" x="280" y="492">位置 = j × ratio（latent 代表组首 token）</text>
+  <path class="flow" d="M280,508 L280,534"/>
+
+  <rect class="tens" x="80" y="538" width="400" height="56"/>
+  <text class="lbl" x="280" y="562">K_index [N, 128] · fp4</text>
+  <text class="lbl2" x="280" y="582">打分专用 —— V 不在这条路上</text>
+
+  <!-- ============ ② 查询支 ============ -->
+  <text class="lane" x="1120" y="242">② 查询支：32 个检索 q</text>
+
+  <rect class="tens" x="1020" y="292" width="400" height="56"/>
+  <text class="lbl" x="1220" y="316">hidden [1, 5120] → q_lora → qr [1, 1280]</text>
+  <text class="lbl2" x="1220" y="336">完整 Q 支去真注意力 [1, 64, 512] · 检索借道 qr</text>
+  <path class="flow" d="M1220,348 L1220,374"/>
+
+  <rect class="comp" x="1020" y="378" width="400" height="48"/>
+  <text class="lbl" x="1220" y="407">wq_b：Linear(1280 → 32 × 128)</text>
+  <path class="flow" d="M1220,426 L1220,452"/>
+
+  <rect class="tens" x="1020" y="456" width="400" height="48"/>
+  <text class="lbl" x="1220" y="485">检索 q [1, 32, 128]</text>
+  <path class="flow" d="M1220,504 L1220,530"/>
+
+  <rect class="pos" x="1020" y="534" width="400" height="56"/>
+  <text class="lbl" x="1220" y="558">尾 64 维 RoPE · fp4 量化</text>
+  <text class="lbl2" x="1220" y="578">当前 token 的真实位置</text>
+
+  <!-- ============ ③ 检索打分 ============ -->
+  <path class="flow" d="M280,594 L280,644 L446,644"/>
+  <path class="flow" d="M1220,590 L1220,644 L1054,644"/>
+
+  <rect class="comp" x="450" y="620" width="600" height="48"/>
+  <text class="lbl" x="750" y="649">检索：逐头点积 q_h · K_index → [32, N]</text>
+  <path class="flow" d="M750,668 L750,694"/>
+
+  <rect class="comp" x="450" y="698" width="600" height="48"/>
+  <text class="lbl" x="750" y="727">ReLU —— 逐头整流 · 负分清零</text>
+  <path class="flow" d="M750,746 L750,772"/>
+
+  <rect class="comp" x="450" y="776" width="600" height="60"/>
+  <text class="lbl" x="750" y="800">× weights_proj(x)：[1, 5120] → [1, 32]</text>
+  <text class="lbl2" x="750" y="820">每头一个权重 · 1/√128 × 1/√32 已折入 w</text>
+  <path class="flow" d="M750,836 L750,862"/>
+
+  <rect class="tens" x="450" y="866" width="600" height="48"/>
+  <text class="lbl" x="750" y="895">score [N] —— 头维求和，每个压缩位置一个总分</text>
+  <path class="flow" d="M750,914 L750,940"/>
+
+  <rect class="mergec" x="450" y="944" width="600" height="48"/>
+  <text class="lbl" x="750" y="973">top-512 —— 只选压缩位置</text>
+  <path class="flow" d="M750,992 L750,1018"/>
+
+  <!-- ============ 最后：带出 K 和 V ============ -->
+  <rect class="white" x="450" y="1022" width="600" height="76"/>
+  <text class="lbl" x="750" y="1048">最后：按相同位置提取正式 K 和 V（[≤512, 512]）</text>
+  <text class="lbl2" x="750" y="1068">同一条 latent 既是 K 也是 V · + 滑窗 [128, 512]</text>
+  <text class="lbl2" x="750" y="1086">→ SDPA 64 头 × 512 → 输出 [1, 5120]</text>
+
+  <!-- 旁注 -->
+  <text class="note" x="1070" y="724">负分清零 —— 只有"匹配"的头贡献分数</text>
+  <text class="note" x="1070" y="806">头与头不比大小，只做加权平均</text>
+
+  <!-- 打分公式 -->
+  <rect class="white" x="1070" y="850" width="380" height="240"/>
+  <text class="lbl" x="1090" y="880" style="text-anchor:start">打分公式（对每个压缩位置 t）</text>
+  <g class="math">
+    <text x="1090" y="920" font-size="15"><tspan font-style="italic">score</tspan>(<tspan font-style="italic">t</tspan>)&#8194;=&#8194;</text>
+    <text x="1174" y="918" font-size="22">Σ</text>
+    <text x="1189" y="931" font-size="10" font-style="italic">h</text>
+    <text x="1200" y="920" font-size="15"><tspan font-style="italic">w</tspan></text>
+    <text x="1210" y="927" font-size="10" font-style="italic">h</text>
+    <text x="1220" y="920" font-size="15">&#8194;·&#8194;ReLU(&#8194;</text>
+    <text x="1318" y="902" font-size="13" text-anchor="middle">⟨<tspan font-style="italic">q</tspan><tspan dy="3" font-size="9" font-style="italic">h</tspan><tspan dy="-3">,&#8194;</tspan><tspan font-style="italic">k</tspan><tspan dy="3" font-size="9" font-style="italic">t</tspan><tspan dy="-3">⟩</tspan></text>
+    <path d="M1280,908 L1356,908" stroke="#222" stroke-width="1.2"/>
+    <text x="1318" y="926" font-size="13" text-anchor="middle">√128</text>
+    <text x="1362" y="920" font-size="15">)</text>
+  </g>
+  <text class="note" x="1090" y="944">q<tspan dy="3" font-size="8">h</tspan><tspan dy="-3"> —— 检索 q 的第 h 个头 · 128 维（借道 q_lora · 尾 64 RoPE）</tspan></text>
+  <text class="note" x="1090" y="968">k<tspan dy="3" font-size="8">t</tspan><tspan dy="-3"> —— 第 t 个压缩位置的 K_index（wk 从 latent 投影 · fp4）</tspan></text>
+  <text class="note" x="1090" y="992">w<tspan dy="3" font-size="8">h</tspan><tspan dy="-3"> —— weights_proj(x) 第 h 个权重 × 1/√32（x = 当前 hidden；1/√128 见式内）</tspan></text>
+  <text class="note" x="1090" y="1016">top-512：取 score 最大的 min(512, N) 个压缩位置</text>
+  <text class="note" x="1090" y="1040">正式 K/V：latent[t] 原样取出 —— 一条既是 K 也是 V</text>
+  <text class="note" x="1090" y="1066">V 不进公式 —— 打分只用 K_index，选中后 V 按位置跟着走</text>
+
+  <text class="note" x="60" y="1140" fill="#888">打分全程 128 维 · fp4；正式计算 512 维 · bf16，两者只在 top-512 处交接 · 来源：inference/model.py L488-581（Indexer）· config L122-127</text>
+  <!-- ================= 候选池（右侧独立面板） ================= -->
+  <rect x="1510" y="100" width="370" height="1000" rx="14" fill="#F7FAFF" stroke="#4A90E2" stroke-width="1.8" stroke-dasharray="8 5"/>
+  <text class="lane" x="1530" y="130">候选池 · Hierarchical Sparse Indexer</text>
+  <text class="sub" x="1530" y="150">decoder 专用 · 层 20 建池，24/28/32/36 用池</text>
+
+  <rect class="comp" x="1530" y="170" width="330" height="60" rx="8"/>
+  <text class="lbl" x="1695" y="195">层 20（Full）对全部 N 个位置打分</text>
+  <text class="lbl2" x="1695" y="215">N = decoder 压缩位置数（ratio=1）</text>
+  <path class="flow" d="M1695,230 L1695,250"/>
+
+  <rect class="comp" x="1530" y="250" width="330" height="70" rx="8"/>
+  <text class="lbl" x="1695" y="277">每 8 个位置一块</text>
+  <text class="lbl2" x="1695" y="297">块分 = 块内 8 个位置的最大分</text>
+  <text class="lbl2" x="1695" y="311">不是平均 · 高分位置带整块入池</text>
+  <path class="flow" d="M1695,320 L1695,340"/>
+
+  <rect class="pos" x="1530" y="340" width="330" height="70" rx="8"/>
+  <text class="lbl" x="1695" y="367">选 top-2048 块</text>
+  <text class="lbl2" x="1695" y="387">2048 × 8 = 16,384 个候选位置</text>
+  <path class="flow" d="M1695,410 L1695,430"/>
+
+  <rect class="mergec" x="1530" y="430" width="330" height="70" rx="8"/>
+  <text class="lbl" x="1695" y="457">Candidate Pool</text>
+  <text class="lbl2" x="1695" y="477">Reindex 层只在这个池内打分</text>
+  <path class="flow" d="M1695,500 L1695,520"/>
+
+  <rect class="comp" x="1530" y="520" width="330" height="90" rx="8"/>
+  <text class="lbl" x="1695" y="547">Reindex 24 / 28 / 32 / 36</text>
+  <text class="lbl2" x="1695" y="567">自己的 Q 打分 → 各自 top-512</text>
+  <text class="lbl2" x="1695" y="587">池外位置置 -inf</text>
+  <path class="flow" d="M1695,610 L1695,630"/>
+
+  <rect class="tens" x="1530" y="630" width="330" height="80" rx="8"/>
+  <text class="lbl" x="1695" y="657">最终稀疏注意力</text>
+  <text class="lbl2" x="1695" y="677">每层只读 top-512 + 窗口 128</text>
+  <text class="lbl2" x="1695" y="697">不是 16,384 个 KV</text>
+
+  <text class="note" x="1530" y="740">· Reuse 层（其余 15 层）直接复用 top-512</text>
+  <text class="note" x="1530" y="764">· 最新、未填满的块强制入选（保最近上下文）</text>
+  <text class="note" x="1530" y="788">· 16,384 是打分候选，不是注意力读取量</text>
+  <text class="note" x="1530" y="812">· 左 20 层不建池：encoder 直接全位置 top-512</text>
+  <text class="note" x="1530" y="850">· 例：N=128K → 16,384 块 → 选 2,048 块</text>
+  <text class="note" x="1530" y="874">  池 = 16,384 个位置（12.5%）；后续每层 O(16K)</text>
+  <text class="note" x="1530" y="898">· 池是共享搜索域；每层最终 top-512 可不同</text>
+  <text class="note" x="1530" y="922">· 首层仍扫全量：O(N) 只在层 20 付一次</text>
+
+  <text class="note" x="1530" y="1060" fill="#888">论文 §2.3.2 · config L126-127</text>
+</svg>

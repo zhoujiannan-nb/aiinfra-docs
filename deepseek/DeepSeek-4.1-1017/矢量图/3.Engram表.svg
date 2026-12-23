@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="1260" viewBox="0 0 2100 1260">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #222; }
+    .h1 { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 12px; fill: #666; }
+    .ptitle { font-size: 16px; font-weight: 700; }
+    .lbl { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .lbl2 { font-size: 10px; fill: #555; text-anchor: middle; }
+    .note { font-size: 11px; fill: #666; }
+    .big { font-size: 12px; fill: #333; }
+    .comp { fill: #FFF3D6; stroke: #333; stroke-width: 2; }
+    .tens { fill: #DCE8F7; stroke: #333; stroke-width: 2; }
+    .param { fill: #D9EAD3; stroke: #333; stroke-width: 2; }
+    .pos { fill: #E8DEF5; stroke: #7E57C2; stroke-width: 2; }
+    .mergec { fill: #FFE9B8; stroke: #333; stroke-width: 2; }
+    .panel { fill: #F7FAFF; stroke: #4A90E2; stroke-width: 2; stroke-dasharray: 9 6; }
+    .white { fill: #fff; stroke: #333; stroke-width: 2; }
+    .flow { stroke: #333; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .cell { fill: #DCE8F7; stroke: #333; stroke-width: 1.6; }
+  </style>
+
+  <rect width="2100" height="1260" fill="#fff"/>
+
+  <text class="h1" x="40" y="48">DeepSeek-V4.1-1017 · 3. Engram 表 —— 哈希 n-gram 记忆，查 24 行写回残差流</text>
+  <text class="sub" x="40" y="76">2 张表（层 1 / 层 14）· 每张 ≈3.84 亿行 × 256 维 fp8 · 每 token 每层查 24 行 = 6,144 维 · 表查找 O(1)，激活成本只有 wkv 的 157.3M</text>
+
+  <!-- ================= ① 表结构 ================= -->
+  <rect class="panel" x="30" y="100" width="1040" height="600"/>
+  <text class="ptitle" x="50" y="132">① 表的结构：24 个互不重叠的素数桶 × 256 维</text>
+
+  <rect class="tens" x="60" y="150" width="300" height="64"/>
+  <text class="lbl" x="210" y="174">表 0 · 层 1</text>
+  <text class="lbl2" x="210" y="196">384,006,168 行 × 256 维</text>
+
+  <rect class="tens" x="390" y="150" width="300" height="64"/>
+  <text class="lbl" x="540" y="174">表 1 · 层 14</text>
+  <text class="lbl2" x="540" y="196">384,016,682 行 × 256 维</text>
+
+  <text class="note" x="720" y="172">每行：256 × fp8 e4m3</text>
+  <text class="note" x="720" y="194">+ 8 × e8m0 scale（32 维/组）</text>
+
+  <!-- 8 列：8 个头 -->
+  <text class="lbl2" x="192" y="238">头 0</text>
+  <text class="lbl2" x="302" y="238">头 1</text>
+  <text class="lbl2" x="412" y="238">头 2</text>
+  <text class="lbl2" x="522" y="238">头 3</text>
+  <text class="lbl2" x="632" y="238">头 4</text>
+  <text class="lbl2" x="742" y="238">头 5</text>
+  <text class="lbl2" x="852" y="238">头 6</text>
+  <text class="lbl2" x="962" y="238">头 7</text>
+
+  <text class="lbl" x="128" y="296" style="text-anchor:end">2-gram</text>
+  <text class="lbl" x="128" y="388" style="text-anchor:end">3-gram</text>
+  <text class="lbl" x="128" y="480" style="text-anchor:end">4-gram</text>
+
+  <!-- 24 个桶：3 行 × 8 列 -->
+  <rect class="cell" x="140" y="250" width="104" height="84"/><text class="lbl2" x="192" y="284">#01</text><text class="lbl2" x="192" y="308">≈16.0M</text>
+  <rect class="cell" x="250" y="250" width="104" height="84"/><text class="lbl2" x="302" y="284">#02</text><text class="lbl2" x="302" y="308">≈16.0M</text>
+  <rect class="cell" x="360" y="250" width="104" height="84"/><text class="lbl2" x="412" y="284">#03</text><text class="lbl2" x="412" y="308">≈16.0M</text>
+  <rect class="cell" x="470" y="250" width="104" height="84"/><text class="lbl2" x="522" y="284">#04</text><text class="lbl2" x="522" y="308">≈16.0M</text>
+  <rect class="cell" x="580" y="250" width="104" height="84"/><text class="lbl2" x="632" y="284">#05</text><text class="lbl2" x="632" y="308">≈16.0M</text>
+  <rect class="cell" x="690" y="250" width="104" height="84"/><text class="lbl2" x="742" y="284">#06</text><text class="lbl2" x="742" y="308">≈16.0M</text>
+  <rect class="cell" x="800" y="250" width="104" height="84"/><text class="lbl2" x="852" y="284">#07</text><text class="lbl2" x="852" y="308">≈16.0M</text>
+  <rect class="cell" x="910" y="250" width="104" height="84"/><text class="lbl2" x="962" y="284">#08</text><text class="lbl2" x="962" y="308">≈16.0M</text>
+
+  <rect class="cell" x="140" y="342" width="104" height="84"/><text class="lbl2" x="192" y="376">#09</text><text class="lbl2" x="192" y="400">≈16.0M</text>
+  <rect class="cell" x="250" y="342" width="104" height="84"/><text class="lbl2" x="302" y="376">#10</text><text class="lbl2" x="302" y="400">≈16.0M</text>
+  <rect class="cell" x="360" y="342" width="104" height="84"/><text class="lbl2" x="412" y="376">#11</text><text class="lbl2" x="412" y="400">≈16.0M</text>
+  <rect class="cell" x="470" y="342" width="104" height="84"/><text class="lbl2" x="522" y="376">#12</text><text class="lbl2" x="522" y="400">≈16.0M</text>
+  <rect class="cell" x="580" y="342" width="104" height="84"/><text class="lbl2" x="632" y="376">#13</text><text class="lbl2" x="632" y="400">≈16.0M</text>
+  <rect class="cell" x="690" y="342" width="104" height="84"/><text class="lbl2" x="742" y="376">#14</text><text class="lbl2" x="742" y="400">≈16.0M</text>
+  <rect class="cell" x="800" y="342" width="104" height="84"/><text class="lbl2" x="852" y="376">#15</text><text class="lbl2" x="852" y="400">≈16.0M</text>
+  <rect class="cell" x="910" y="342" width="104" height="84"/><text class="lbl2" x="962" y="376">#16</text><text class="lbl2" x="962" y="400">≈16.0M</text>
+
+  <rect class="cell" x="140" y="434" width="104" height="84"/><text class="lbl2" x="192" y="468">#17</text><text class="lbl2" x="192" y="492">≈16.0M</text>
+  <rect class="cell" x="250" y="434" width="104" height="84"/><text class="lbl2" x="302" y="468">#18</text><text class="lbl2" x="302" y="492">≈16.0M</text>
+  <rect class="cell" x="360" y="434" width="104" height="84"/><text class="lbl2" x="412" y="468">#19</text><text class="lbl2" x="412" y="492">≈16.0M</text>
+  <rect class="cell" x="470" y="434" width="104" height="84"/><text class="lbl2" x="522" y="468">#20</text><text class="lbl2" x="522" y="492">≈16.0M</text>
+  <rect class="cell" x="580" y="434" width="104" height="84"/><text class="lbl2" x="632" y="468">#21</text><text class="lbl2" x="632" y="492">≈16.0M</text>
+  <rect class="cell" x="690" y="434" width="104" height="84"/><text class="lbl2" x="742" y="468">#22</text><text class="lbl2" x="742" y="492">≈16.0M</text>
+  <rect class="cell" x="800" y="434" width="104" height="84"/><text class="lbl2" x="852" y="468">#23</text><text class="lbl2" x="852" y="492">≈16.0M</text>
+  <rect class="cell" x="910" y="434" width="104" height="84"/><text class="lbl2" x="962" y="468">#24</text><text class="lbl2" x="962" y="492">≈16.0M</text>
+
+  <text class="note" x="60" y="548">桶 = (gram 长度, 头) 的专属素数模；24 个桶首尾相接，行号互不重叠</text>
+  <text class="note" x="60" y="570">桶大小取 16,000,057 … 16,000,889 中的 24 个素数（跨桶、跨层不复用）</text>
+  <text class="note" x="60" y="592">表 0 / 表 1 的行数 = 各自 24 个素数之和（配置逐表给出）</text>
+  <text class="note" x="60" y="614">行号 = 桶偏移 + (hash mod 素数)；查一次 = 24 行 × 256 维</text>
+  <text class="note" x="60" y="636">两张表合计 ≈196.6B 参数（fp8 权重约 196.6GB，另加 scale）</text>
+
+  <!-- ================= ② 行号计算 ================= -->
+  <rect class="panel" x="1090" y="100" width="980" height="600"/>
+  <text class="ptitle" x="1110" y="132">② 一个位置怎么得到 24 个行号</text>
+
+  <rect class="tens" x="1110" y="155" width="80" height="44"/><text class="lbl" x="1150" y="183">t−3</text>
+  <rect class="tens" x="1200" y="155" width="80" height="44"/><text class="lbl" x="1240" y="183">t−2</text>
+  <rect class="tens" x="1290" y="155" width="80" height="44"/><text class="lbl" x="1330" y="183">t−1</text>
+  <rect class="tens" x="1380" y="155" width="80" height="44"/><text class="lbl" x="1420" y="183">t</text>
+
+  <path class="flow" d="M1460,177 L1478,177"/>
+  <rect class="comp" x="1480" y="150" width="250" height="54"/>
+  <text class="lbl" x="1605" y="173">压缩词表</text>
+  <text class="lbl2" x="1605" y="193">129,280 → 99,092</text>
+  <text class="note" x="1110" y="224">NFKC · 小写 · 去音调 · 空白折叠：写法相同的 token 共享一个 id</text>
+
+  <path class="flow" d="M1605,204 L1605,243"/>
+  <rect class="comp" x="1110" y="245" width="900" height="52"/>
+  <text class="lbl" x="1560" y="276">乘奇数 m0 … m3：每层一套，RNG seed = 10007 × layer</text>
+
+  <path class="flow" d="M1560,297 L1560,313"/>
+  <rect class="white" x="1110" y="315" width="900" height="150"/>
+  <text class="lbl" x="1560" y="340">rolling XOR：每多一个 lookback，得到一种 gram</text>
+  <text x="1130" y="372" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">h = c[t] * m0</text>
+  <text x="1130" y="398" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">h = h XOR c[t-1] * m1   -&gt;  2-gram   -&gt;  h mod p[2,head]</text>
+  <text x="1130" y="424" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">h = h XOR c[t-2] * m2   -&gt;  3-gram   -&gt;  h mod p[3,head]</text>
+  <text x="1130" y="450" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">h = h XOR c[t-3] * m3   -&gt;  4-gram   -&gt;  h mod p[4,head]</text>
+
+  <path class="flow" d="M1560,465 L1560,485"/>
+  <rect class="mergec" x="1110" y="487" width="900" height="64"/>
+  <text class="lbl" x="1560" y="510">24 个行号 = 桶偏移 + hash mod 素数（3 种 gram × 8 头）</text>
+  <text class="lbl2" x="1560" y="532">→ hash_ids [B, L, 24]；层 1 / 层 14 各查自己的表</text>
+
+  <text class="note" x="1110" y="572">每个 mod 对 8 个头各做一次：每种 gram 出 8 个行号，三种共 24 个</text>
+  <text class="note" x="1110" y="594">历史不足 4 个 token：用 pad id 2 补齐；图像 token 记 DEAD，n-gram 不跨图像</text>
+
+  <!-- ================= ③ 查表后怎么用 ================= -->
+  <rect class="panel" x="30" y="730" width="1200" height="470"/>
+  <text class="ptitle" x="50" y="762">③ 查出来怎么用：24 行 → 6,144 维 → 写回残差流</text>
+
+  <rect class="tens" x="60" y="800" width="200" height="74"/>
+  <text class="lbl" x="160" y="824">查表 24 行</text>
+  <text class="lbl2" x="160" y="846">24 × 256 = 6,144 维</text>
+
+  <path class="flow" d="M260,837 L298,837"/>
+  <rect class="comp" x="300" y="800" width="220" height="74"/>
+  <text class="lbl" x="410" y="824">wkv</text>
+  <text class="lbl2" x="410" y="846">6,144 → 25,600 · 157.3M</text>
+
+  <path class="flow" d="M520,837 L558,837"/>
+  <rect class="comp" x="560" y="800" width="260" height="74"/>
+  <text class="lbl" x="690" y="824">split</text>
+  <text class="lbl2" x="690" y="846">key [4, 5120] + value [5120]</text>
+
+  <path class="flow" d="M820,837 L858,837"/>
+  <rect class="pos" x="860" y="790" width="340" height="110"/>
+  <text class="lbl" x="1030" y="816">h + gate * value</text>
+  <text class="lbl2" x="1030" y="838" style="font-family:Consolas,'Cascadia Mono',monospace">gate = sigmoid(sign(dot) * sqrt(abs(dot)))</text>
+  <text class="lbl2" x="1030" y="858">逐 token、逐 hc 副本各一个 gate</text>
+  <text class="lbl2" x="1030" y="878">value 一份，4 个副本共享</text>
+
+  <text class="note" x="60" y="932" style="font-family:Consolas,'Cascadia Mono',monospace">dot = sum(h * (q_weight * k_weight) * key) * rstd / sqrt(D)　（rstd 按 h、key 的均方归一化）</text>
+  <text class="note" x="60" y="964">插入点：层 1 / 14 的 Block 之前，输出直接加到 4 条残差流</text>
+  <text class="note" x="60" y="988">图像 token：gate = 0（不读记忆）；n-gram 也不跨越图像边界</text>
+  <text class="note" x="60" y="1012">每 token 成本：24 次 O(1) 查表 + 157.3M 的 wkv；表查找不计入激活 FLOPs</text>
+  <text class="note" x="60" y="1036">decode：NgramHashState.cache 保存最近 token，n-gram 跨步滚动计算</text>
+  <text class="note" x="60" y="1084">关键数字：2 张表 × ≈384M 行 × 256 维 fp8 ≈ 196.6B 参数</text>
+  <text class="note" x="60" y="1108">每 token 每层 24 行 = 6,144 维；wkv 157.3M</text>
+  <text class="note" x="60" y="1132">压缩词表 129,280 → 99,092；插入层 1 / 14</text>
+
+  <!-- ================= ④ 四路门控 ================= -->
+  <rect class="panel" x="1250" y="730" width="820" height="470"/>
+  <text class="ptitle" x="1270" y="762">④ 四路门控：共享一份 V，各流独立决定注入强度</text>
+  <text class="note" x="1270" y="790">wkv 输出：4 个 Key + 1 个 Value，各 5120 维</text>
+
+  <rect class="tens" x="1270" y="800" width="70" height="30" rx="4"/><text class="lbl2" x="1305" y="819">K1</text>
+  <rect class="tens" x="1350" y="800" width="70" height="30" rx="4"/><text class="lbl2" x="1385" y="819">K2</text>
+  <rect class="tens" x="1430" y="800" width="70" height="30" rx="4"/><text class="lbl2" x="1465" y="819">K3</text>
+  <rect class="tens" x="1510" y="800" width="70" height="30" rx="4"/><text class="lbl2" x="1545" y="819">K4</text>
+  <rect class="param" x="1600" y="800" width="120" height="30" rx="4"/><text class="lbl2" x="1660" y="819">V（四行共用）</text>
+
+  <text class="lbl2" x="1330" y="862">原始流 / Key</text>
+  <text class="lbl2" x="1505" y="862">匹配程度</text>
+  <text class="lbl2" x="1690" y="862">共享 V</text>
+  <text class="lbl2" x="1920" y="862">写回</text>
+
+  <rect class="tens" x="1270" y="884" width="120" height="30" rx="4"/><text class="lbl2" x="1330" y="903">X1 , K1</text>
+  <path class="flow" d="M1390,899 L1418,899"/>
+  <rect class="comp" x="1420" y="884" width="170" height="30" rx="4"/><text class="lbl2" x="1505" y="903">g1 = Gate(X1, K1)</text>
+  <path class="flow" d="M1590,899 L1618,899"/>
+  <rect class="mergec" x="1620" y="884" width="140" height="30" rx="4"/><text class="lbl2" x="1690" y="903">E1 = g1 * V</text>
+  <path class="flow" d="M1760,899 L1798,899"/>
+  <rect class="pos" x="1800" y="884" width="240" height="30" rx="4"/><text class="lbl2" x="1920" y="903">X1' = X1 + E1</text>
+
+  <rect class="tens" x="1270" y="932" width="120" height="30" rx="4"/><text class="lbl2" x="1330" y="951">X2 , K2</text>
+  <path class="flow" d="M1390,947 L1418,947"/>
+  <rect class="comp" x="1420" y="932" width="170" height="30" rx="4"/><text class="lbl2" x="1505" y="951">g2 = Gate(X2, K2)</text>
+  <path class="flow" d="M1590,947 L1618,947"/>
+  <rect class="mergec" x="1620" y="932" width="140" height="30" rx="4"/><text class="lbl2" x="1690" y="951">E2 = g2 * V</text>
+  <path class="flow" d="M1760,947 L1798,947"/>
+  <rect class="pos" x="1800" y="932" width="240" height="30" rx="4"/><text class="lbl2" x="1920" y="951">X2' = X2 + E2</text>
+
+  <rect class="tens" x="1270" y="980" width="120" height="30" rx="4"/><text class="lbl2" x="1330" y="999">X3 , K3</text>
+  <path class="flow" d="M1390,995 L1418,995"/>
+  <rect class="comp" x="1420" y="980" width="170" height="30" rx="4"/><text class="lbl2" x="1505" y="999">g3 = Gate(X3, K3)</text>
+  <path class="flow" d="M1590,995 L1618,995"/>
+  <rect class="mergec" x="1620" y="980" width="140" height="30" rx="4"/><text class="lbl2" x="1690" y="999">E3 = g3 * V</text>
+  <path class="flow" d="M1760,995 L1798,995"/>
+  <rect class="pos" x="1800" y="980" width="240" height="30" rx="4"/><text class="lbl2" x="1920" y="999">X3' = X3 + E3</text>
+
+  <rect class="tens" x="1270" y="1028" width="120" height="30" rx="4"/><text class="lbl2" x="1330" y="1047">X4 , K4</text>
+  <path class="flow" d="M1390,1043 L1418,1043"/>
+  <rect class="comp" x="1420" y="1028" width="170" height="30" rx="4"/><text class="lbl2" x="1505" y="1047">g4 = Gate(X4, K4)</text>
+  <path class="flow" d="M1590,1043 L1618,1043"/>
+  <rect class="mergec" x="1620" y="1028" width="140" height="30" rx="4"/><text class="lbl2" x="1690" y="1047">E4 = g4 * V</text>
+  <path class="flow" d="M1760,1043 L1798,1043"/>
+  <rect class="pos" x="1800" y="1028" width="240" height="30" rx="4"/><text class="lbl2" x="1920" y="1047">X4' = X4 + E4</text>
+
+  <rect class="white" x="1270" y="1080" width="770" height="90" rx="6"/>
+  <text class="note" x="1285" y="1104">共享的是记忆内容 V；独立的是每条残差流对记忆的使用程度 g_i</text>
+  <text class="note" x="1285" y="1126">K_i、g_i 每条流各一份；g_i≈0 表示这条流几乎不吸收记忆</text>
+  <text class="note" x="1285" y="1148" style="font-family:Consolas,'Cascadia Mono',monospace">Gate(X, K) = sigmoid(sign(dot) * sqrt(abs(dot)))</text>
+
+  <text class="note" x="40" y="1240" fill="#888">来源：inference/engram.py（EngramLayout / NgramHashState）· inference/model.py L296-L365（ParallelEngramEmbedding / Engram）· config.json engram_*</text>
+</svg>

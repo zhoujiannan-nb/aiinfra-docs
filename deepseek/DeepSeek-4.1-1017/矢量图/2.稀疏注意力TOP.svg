@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="1560" viewBox="0 0 2100 1560">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="arrowb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4A90E2"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #222; }
+    .h1 { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 12px; fill: #666; }
+    .ptitle { font-size: 16px; font-weight: 700; }
+    .lbl { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .lbl2 { font-size: 10px; fill: #555; text-anchor: middle; }
+    .note { font-size: 11px; fill: #666; }
+    .big { font-size: 12px; fill: #333; }
+    .comp { fill: #FFF3D6; stroke: #333; stroke-width: 2; }
+    .tens { fill: #DCE8F7; stroke: #333; stroke-width: 2; }
+    .param { fill: #D9EAD3; stroke: #333; stroke-width: 2; }
+    .pos { fill: #E8DEF5; stroke: #7E57C2; stroke-width: 2; }
+    .mergec { fill: #FFE9B8; stroke: #333; stroke-width: 2; }
+    .panel { fill: #F7FAFF; stroke: #4A90E2; stroke-width: 2; stroke-dasharray: 9 6; }
+    .white { fill: #fff; stroke: #333; stroke-width: 2; }
+    .flow { stroke: #333; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .xref { stroke: #4A90E2; stroke-width: 2; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrowb); }
+  </style>
+
+  <rect width="2100" height="1560" fill="#fff"/>
+
+  <text class="h1" x="40" y="48">DeepSeek-V4.1-1017 · Indexer 检索头 —— 128 维空间打分，top-512 进真计算</text>
+  <text class="sub" x="40" y="76">打分 32 头 × 128 · fp4 · 完整计算只看 滑窗 128 + top-512 ≤ 640 位置 · 记号：T 压缩位置数（层 2-19 r=2 → N/2 · 层 20+ r=1 → N）</text>
+
+  <!-- ================= ① 打分主链 ================= -->
+  <rect class="panel" x="30" y="100" width="900" height="900"/>
+  <text class="ptitle" x="50" y="132">① 检索主链 —— 一个 query 位置对全部压缩位置打分</text>
+
+  <rect class="tens" x="60" y="150" width="420" height="60"/>
+  <text class="lbl" x="270" y="174">输入：hidden x [S, 5120]</text>
+  <text class="lbl2" x="270" y="194">qr [S, 1280]（借道 q_lora · 不另投影）</text>
+
+  <rect class="comp" x="60" y="240" width="420" height="44"/>
+  <text class="lbl" x="270" y="267">wq_b：Linear(1280 → 32 × 128)</text>
+
+  <rect class="tens" x="60" y="314" width="420" height="60"/>
+  <text class="lbl" x="270" y="338">检索 q [S, 32, 128]</text>
+  <text class="lbl2" x="270" y="358">尾 64 维 RoPE（当前 token 位置）· fp4 量化</text>
+
+  <rect class="comp" x="60" y="404" width="420" height="44"/>
+  <text class="lbl" x="270" y="431">einsum：q·k —— 32 头逐头点积</text>
+
+  <rect class="tens" x="60" y="478" width="420" height="44"/>
+  <text class="lbl" x="270" y="505">逐头分数 [S, T, 32]</text>
+
+  <rect class="comp" x="60" y="552" width="420" height="44"/>
+  <text class="lbl" x="270" y="579">ReLU —— 逐头整流（负分清零）</text>
+
+  <rect class="comp" x="60" y="626" width="420" height="60"/>
+  <text class="lbl" x="270" y="650">× weights_proj(x)：[S, 5120] → [S, 32]</text>
+  <text class="lbl2" x="270" y="670">每头一个权重 · 1/√128 缩放已折入</text>
+
+  <rect class="tens" x="60" y="716" width="420" height="44"/>
+  <text class="lbl" x="270" y="743">score [S, T]（头维求和）</text>
+
+  <rect class="comp" x="60" y="790" width="420" height="44"/>
+  <text class="lbl" x="270" y="817">掩码：组未填满的压缩位置 → -inf</text>
+
+  <rect class="mergec" x="60" y="864" width="420" height="44"/>
+  <text class="lbl" x="270" y="891">top-512 · sort 回位置序 · 不可达 → -1</text>
+
+  <rect class="tens" x="60" y="938" width="420" height="44"/>
+  <text class="lbl" x="270" y="965">idxs [B, S, ≤512]（+ offset）</text>
+
+  <path class="flow" d="M270,210 L270,236"/>
+  <path class="flow" d="M270,284 L270,310"/>
+  <path class="flow" d="M270,374 L270,400"/>
+  <path class="flow" d="M270,448 L270,474"/>
+  <path class="flow" d="M270,522 L270,548"/>
+  <path class="flow" d="M270,596 L270,622"/>
+  <path class="flow" d="M270,686 L270,712"/>
+  <path class="flow" d="M270,760 L270,786"/>
+  <path class="flow" d="M270,834 L270,860"/>
+  <path class="flow" d="M270,908 L270,934"/>
+
+  <!-- ================= ② 三份缓存 ================= -->
+  <rect class="panel" x="970" y="100" width="1100" height="240"/>
+  <text class="ptitle" x="990" y="132">② 三份缓存 —— 索引空间（小）vs 计算空间（大）</text>
+
+  <rect class="param" x="990" y="150" width="340" height="70"/>
+  <text class="lbl" x="1160" y="178">压缩 KV latent [T, 512]</text>
+  <text class="lbl2" x="1160" y="198">fp4×16 · RoPE-free · 层 2/8/14/20 产</text>
+
+  <rect class="param" x="1360" y="150" width="340" height="70"/>
+  <text class="lbl" x="1530" y="178">index key cache [T, 128]</text>
+  <text class="lbl2" x="1530" y="198">fp4×32 · 每 ratio 个 token 1 条</text>
+
+  <rect class="param" x="1730" y="150" width="320" height="70"/>
+  <text class="lbl" x="1890" y="178">滑窗 ring buffer [128, 512]</text>
+  <text class="lbl2" x="1890" y="198">fp8×32 · 每层私有</text>
+
+  <text class="note" x="990" y="248">索引 k 只是 latent 的 128 维影子：wk 投影出来专供打分，不参与完整注意力</text>
+  <text class="note" x="990" y="272">每 token 存储：index key 32 字节（r=2 · fp4）vs latent 128 字节 —— 打分空间是计算空间的 1/4</text>
+
+  <!-- ================= ③ index key 生成 ================= -->
+  <rect class="panel" x="970" y="370" width="1100" height="280"/>
+  <text class="ptitle" x="990" y="402">③ index key 生成 —— 只有 key owner 层（2 / 8 / 14 / 20）执行</text>
+
+  <rect class="tens" x="990" y="420" width="180" height="64"/>
+  <text class="lbl" x="1080" y="444">latent</text>
+  <text class="lbl2" x="1080" y="464">[T, 512] 无 RoPE</text>
+
+  <rect class="comp" x="1210" y="420" width="220" height="64"/>
+  <text class="lbl" x="1320" y="458">wk：Linear(512 → 128)</text>
+
+  <rect class="comp" x="1470" y="420" width="170" height="64"/>
+  <text class="lbl" x="1555" y="458">k_norm RMSNorm</text>
+
+  <rect class="pos" x="1680" y="420" width="200" height="64"/>
+  <text class="lbl" x="1780" y="444">尾 64 维 RoPE</text>
+  <text class="lbl2" x="1780" y="464">位置 = j × ratio</text>
+
+  <rect class="comp" x="1920" y="420" width="110" height="64"/>
+  <text class="lbl" x="1975" y="458">fp4</text>
+
+  <path class="flow" d="M1170,452 L1206,452"/>
+  <path class="flow" d="M1430,452 L1466,452"/>
+  <path class="flow" d="M1640,452 L1676,452"/>
+  <path class="flow" d="M1880,452 L1916,452"/>
+
+  <text class="note" x="990" y="530">key 用组首 token 的位置（j × ratio）—— RoPE 之后 query·k 的分数只依赖相对距离才有意义</text>
+  <text class="note" x="990" y="556">latent 必须在 RoPE 之前投影（RoPE-free），这正是 Compressor 存 pre-RoPE latent 的原因</text>
+  <text class="note" x="990" y="582">非 owner 层（复用层）不生成 key，直接读共享 k_cache —— key 跨层只有一份</text>
+
+  <path class="xref" d="M1600,370 L1600,224"/>
+  <text class="note" x="1612" y="300">写入</text>
+
+  <!-- ================= ④ 完整注意力 ================= -->
+  <rect class="panel" x="970" y="680" width="1100" height="320"/>
+  <text class="ptitle" x="990" y="712">④ 完整注意力 —— 真尺寸只在选中位置上算</text>
+
+  <rect class="tens" x="990" y="730" width="320" height="70"/>
+  <text class="lbl" x="1150" y="758">滑窗原始 KV</text>
+  <text class="lbl2" x="1150" y="778">[128, 512] · fp8×32 · 每层私有</text>
+
+  <rect class="tens" x="1350" y="730" width="320" height="70"/>
+  <text class="lbl" x="1510" y="758">top-512 压缩 latent</text>
+  <text class="lbl2" x="1510" y="778">[≤512, 512] · fp4×16 · 跨层共享</text>
+
+  <path class="flow" d="M1150,800 L1150,840"/>
+  <path class="flow" d="M1510,800 L1510,840"/>
+
+  <rect class="mergec" x="990" y="844" width="680" height="56"/>
+  <text class="lbl" x="1330" y="878">可见位置 ≤ 128 + 512 = 640</text>
+
+  <path class="flow" d="M1330,900 L1330,920"/>
+
+  <rect class="comp" x="990" y="924" width="680" height="56"/>
+  <text class="lbl" x="1330" y="958">SDPA：64 头 × 512 · score = q·k/√512 → 输出 [S, 5120]</text>
+
+  <!-- ================= ⑤ 两级筛选 ================= -->
+  <rect class="panel" x="30" y="1030" width="2040" height="190"/>
+  <text class="ptitle" x="50" y="1062">⑤ 两级筛选（候选块）—— 层 20 起，先粗筛块，再细选位置</text>
+
+  <rect class="comp" x="60" y="1080" width="600" height="64"/>
+  <text class="lbl" x="360" y="1106">层 20：块级粗筛</text>
+  <text class="lbl2" x="360" y="1128">select_candidate_blocks → 候选 bool [B, S, N_c]</text>
+
+  <rect class="comp" x="700" y="1080" width="600" height="64"/>
+  <text class="lbl" x="1000" y="1106">层 24 / 28 / 32 / 36：候选块内打分</text>
+  <text class="lbl2" x="1000" y="1128">块外 -inf，再取 top-512</text>
+
+  <rect class="white" x="1340" y="1080" width="600" height="64"/>
+  <text class="lbl" x="1640" y="1106">层 2 / 8 / 14：单级</text>
+  <text class="lbl2" x="1640" y="1128">无候选块，直接 top-512</text>
+
+  <path class="flow" d="M660,1112 L696,1112"/>
+  <path class="flow" d="M1300,1112 L1336,1112"/>
+
+  <text class="note" x="60" y="1176">候选块 2048 块 × 每块 8 个压缩位置（candidate_topk_blocks × candidate_block_size，config L126-127），层 20 一次产出、跨层复用</text>
+  <text class="note" x="60" y="1200">复用的是候选范围，不是分数 —— weights_proj 每层各自拥有，块内细选仍按自己的权重打分</text>
+
+  <!-- ================= ⑥ 省算力账 ================= -->
+  <rect class="panel" x="30" y="1250" width="2040" height="160"/>
+  <text class="ptitle" x="50" y="1282">省算力账（每个 query 位置）</text>
+  <text class="big" x="50" y="1312">完整路径：64 头 × 512 维 × bf16 × T 个位置 —— 对全部压缩位置做真计算，O(T)</text>
+  <text class="big" x="50" y="1338">检索路径：32 头 × 128 维 × fp4 × T 个位置 ≈ 真计算 1/8 的算力（128/512 × 32/64），fp4 存储再减半</text>
+  <text class="big" x="50" y="1364">收益：真注意力从 O(T) → O(640)（128 滑窗 + 512 选中）；打分与计算解耦，key 一份跨层共享</text>
+
+  <!-- ================= 跨区引用 ================= -->
+  <path class="xref" d="M1450,220 L1450,355 L950,355 L950,426 L486,426"/>
+  <text class="note" x="1000" y="348">打分用</text>
+  <path class="xref" d="M482,960 L950,960 L950,660 L1510,660 L1510,726"/>
+  <text class="note" x="1010" y="652">选中的位置</text>
+
+  <!-- ================= 图例 ================= -->
+  <rect class="white" x="30" y="1440" width="2040" height="56" stroke="#999"/>
+  <rect class="comp" x="50" y="1456" width="36" height="24"/>
+  <text class="note" x="94" y="1473" fill="#333">计算</text>
+  <rect class="tens" x="170" y="1456" width="36" height="24"/>
+  <text class="note" x="214" y="1473" fill="#333">张量形状</text>
+  <rect class="param" x="330" y="1456" width="36" height="24"/>
+  <text class="note" x="374" y="1473" fill="#333">缓存 / 共享</text>
+  <rect class="pos" x="500" y="1456" width="36" height="24"/>
+  <text class="note" x="544" y="1473" fill="#333">位置编码</text>
+  <rect class="mergec" x="660" y="1456" width="36" height="24"/>
+  <text class="note" x="704" y="1473" fill="#333">选择 / 汇合</text>
+  <path class="flow" d="M820,1468 L876,1468"/>
+  <text class="note" x="886" y="1473" fill="#333">数据流</text>
+  <path class="xref" d="M1000,1468 L1056,1468"/>
+  <text class="note" x="1066" y="1473" fill="#333">跨区引用</text>
+
+  <text class="note" x="30" y="1522" fill="#888">来源：inference/model.py L488-611（Indexer · select_candidate_blocks）· config.json L122-127（32 头 × 128 · top-512 · 候选 2048 块 × 8）· 数字均对本地源码核验</text>
+</svg>

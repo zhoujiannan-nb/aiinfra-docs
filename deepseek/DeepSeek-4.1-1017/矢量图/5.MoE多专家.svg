@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="1450" viewBox="0 0 2100 1450">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <g id="oplus">
+      <circle r="13" fill="#fff" stroke="#333" stroke-width="2"/>
+      <line x1="-7" y1="0" x2="7" y2="0" stroke="#333" stroke-width="2"/>
+      <line x1="0" y1="-7" x2="0" y2="7" stroke="#333" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <style>
+    text { font-family: 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #222; }
+    .h1 { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 12px; fill: #666; }
+    .ptitle { font-size: 16px; font-weight: 700; }
+    .lbl { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .lbl2 { font-size: 10px; fill: #555; text-anchor: middle; }
+    .note { font-size: 11px; fill: #666; }
+    .big { font-size: 12px; fill: #333; }
+    .comp { fill: #FFF3D6; stroke: #333; stroke-width: 2; }
+    .tens { fill: #DCE8F7; stroke: #333; stroke-width: 2; }
+    .param { fill: #D9EAD3; stroke: #333; stroke-width: 2; }
+    .pos { fill: #E8DEF5; stroke: #7E57C2; stroke-width: 2; }
+    .mergec { fill: #FFE9B8; stroke: #333; stroke-width: 2; }
+    .panel { fill: #F7FAFF; stroke: #4A90E2; stroke-width: 2; stroke-dasharray: 9 6; }
+    .white { fill: #fff; stroke: #333; stroke-width: 2; }
+    .routed { fill: #DCE8F7; stroke: #333; stroke-width: 2; }
+    .shared { fill: #D9EAD3; stroke: #2E7D32; stroke-width: 2; }
+    .rowbg { fill: #F2F6FD; }
+    .flow { stroke: #333; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .bus { stroke: #333; stroke-width: 2; fill: none; }
+    .tap { stroke: #333; stroke-width: 2; fill: none; }
+  </style>
+
+  <rect width="2100" height="1450" fill="#fff"/>
+
+  <text class="h1" x="40" y="48">DeepSeek-V4.1-1017 · 5. MoE 多专家 —— 384 选 6 + 1 共享 vs V3 的 256 选 8</text>
+  <text class="sub" x="40" y="76">V4.1 全部 40 层 MoE（无 dense）· sqrtsoftplus 路由、无分组限制 · 路由专家 fp4 · FFN 激活 9.9B vs V3 23.0B</text>
+
+  <!-- ================= ① V3 MoE ================= -->
+  <rect class="panel" x="30" y="100" width="1000" height="800"/>
+  <text class="ptitle" x="50" y="132">① V3-671B：256 选 8 + 1 共享（后 58 层）</text>
+
+  <rect class="tens" x="415" y="150" width="230" height="44"/>
+  <text class="lbl" x="530" y="177">b [N, 7168]</text>
+  <path class="flow" d="M530,194 L530,213"/>
+
+  <rect class="comp" x="390" y="215" width="280" height="46"/>
+  <text class="lbl" x="530" y="243">Gate  Wg [256, 7168]</text>
+  <path class="flow" d="M530,261 L530,278"/>
+
+  <rect class="white" x="60" y="280" width="940" height="150"/>
+  <text x="80" y="306" style="font-size:13px">scores = sigmoid(b · Wgᵀ)  →  [N, 256]</text>
+  <text x="80" y="332" style="font-size:13px">s_sel = scores + bias　（bias 只影响选谁，不进权重）</text>
+  <text x="80" y="358" style="font-size:13px">8 组 × 32：组内 top-2 求和 → 保留 top-4 组</text>
+  <text x="80" y="384" style="font-size:13px">全局 top-8 → idx [N, 8]</text>
+  <text x="80" y="410" style="font-size:13px">weights = 原始 scores → 归一化 → × 2.5</text>
+
+  <!-- 共享专家直接吃 b -->
+  <path class="flow" d="M415,160 L45,160 L45,452 L107,452 L107,468"/>
+
+  <path class="flow" d="M530,430 L530,448"/>
+  <line class="bus" x1="210" y1="450" x2="931" y2="450"/>
+  <line class="tap" x1="210" y1="450" x2="210" y2="468"/>
+  <line class="tap" x1="313" y1="450" x2="313" y2="468"/>
+  <line class="tap" x1="416" y1="450" x2="416" y2="468"/>
+  <line class="tap" x1="519" y1="450" x2="519" y2="468"/>
+  <line class="tap" x1="622" y1="450" x2="622" y2="468"/>
+  <line class="tap" x1="725" y1="450" x2="725" y2="468"/>
+  <line class="tap" x1="828" y1="450" x2="828" y2="468"/>
+  <line class="tap" x1="931" y1="450" x2="931" y2="468"/>
+
+  <rect class="shared" x="60" y="470" width="95" height="64"/>
+  <text class="lbl" x="107" y="497">共享</text>
+  <text class="lbl2" x="107" y="517">2048 · fp8</text>
+
+  <rect class="routed" x="163" y="470" width="95" height="64"/>
+  <text class="lbl" x="210" y="497">专家 1</text><text class="lbl2" x="210" y="517">SwiGLU 2048</text>
+  <rect class="routed" x="266" y="470" width="95" height="64"/>
+  <text class="lbl" x="313" y="497">专家 2</text><text class="lbl2" x="313" y="517">SwiGLU 2048</text>
+  <rect class="routed" x="369" y="470" width="95" height="64"/>
+  <text class="lbl" x="416" y="497">专家 3</text><text class="lbl2" x="416" y="517">SwiGLU 2048</text>
+  <rect class="routed" x="472" y="470" width="95" height="64"/>
+  <text class="lbl" x="519" y="497">专家 4</text><text class="lbl2" x="519" y="517">SwiGLU 2048</text>
+  <rect class="routed" x="575" y="470" width="95" height="64"/>
+  <text class="lbl" x="622" y="497">专家 5</text><text class="lbl2" x="622" y="517">SwiGLU 2048</text>
+  <rect class="routed" x="678" y="470" width="95" height="64"/>
+  <text class="lbl" x="725" y="497">专家 6</text><text class="lbl2" x="725" y="517">SwiGLU 2048</text>
+  <rect class="routed" x="781" y="470" width="95" height="64"/>
+  <text class="lbl" x="828" y="497">专家 7</text><text class="lbl2" x="828" y="517">SwiGLU 2048</text>
+  <rect class="routed" x="884" y="470" width="95" height="64"/>
+  <text class="lbl" x="931" y="497">专家 8</text><text class="lbl2" x="931" y="517">SwiGLU 2048</text>
+
+  <line class="tap" x1="210" y1="534" x2="210" y2="588"/>
+  <line class="tap" x1="313" y1="534" x2="313" y2="588"/>
+  <line class="tap" x1="416" y1="534" x2="416" y2="588"/>
+  <line class="tap" x1="519" y1="534" x2="519" y2="588"/>
+  <line class="tap" x1="622" y1="534" x2="622" y2="588"/>
+  <line class="tap" x1="725" y1="534" x2="725" y2="588"/>
+  <line class="tap" x1="828" y1="534" x2="828" y2="588"/>
+  <line class="tap" x1="931" y1="534" x2="931" y2="588"/>
+  <line class="bus" x1="210" y1="590" x2="931" y2="590"/>
+  <path class="flow" d="M540,590 L540,601"/>
+  <use href="#oplus" x="540" y="615"/>
+  <path class="flow" d="M107,534 L107,615 L525,615"/>
+  <path class="flow" d="M540,628 L540,650"/>
+
+  <rect class="mergec" x="390" y="655" width="300" height="54"/>
+  <text class="lbl" x="540" y="678">M = y + z [N, 7168]</text>
+  <text class="lbl2" x="540" y="698">y = Σ w_i · Expert_i；z = 共享专家</text>
+
+  <text class="note" x="50" y="748">· 前 3 层是 dense MLP，不走 MoE；只有第 3–60 层共 58 层是 MoE。</text>
+  <text class="note" x="50" y="772">· 每专家 w1/w3 [2048, 7168]、w2 [7168, 2048] ≈ 44.0M，专家权重 fp8。</text>
+  <text class="note" x="50" y="796">· 激活 (8+1) × 44.0M × 58 ≈ 23.0B / token。</text>
+
+  <!-- ================= ② V4.1 MoE ================= -->
+  <rect class="panel" x="1070" y="100" width="1000" height="800"/>
+  <text class="ptitle" x="1090" y="132">② V4.1-Flash：384 选 6 + 1 共享（全部 40 层）</text>
+
+  <rect class="tens" x="1455" y="150" width="230" height="44"/>
+  <text class="lbl" x="1570" y="177">b [N, 5120]</text>
+  <path class="flow" d="M1570,194 L1570,213"/>
+
+  <rect class="comp" x="1430" y="215" width="280" height="46"/>
+  <text class="lbl" x="1570" y="243">Gate  Wg [384, 5120]</text>
+  <path class="flow" d="M1570,261 L1570,278"/>
+
+  <rect class="white" x="1100" y="280" width="940" height="150"/>
+  <text x="1120" y="306" style="font-size:13px">s = sqrt(softplus(b · Wgᵀ))  →  [N, 384]</text>
+  <text x="1120" y="332" style="font-size:13px">s_sel = s + bias　（图像 token 用 bias_vl）</text>
+  <text x="1120" y="358" style="font-size:13px">无分组路由：直接全局 top-6 → idx [N, 6]</text>
+  <text x="1120" y="384" style="font-size:13px">weights = 原始 s → 归一化 → × 1.5</text>
+  <text x="1120" y="410" style="font-size:13px">bias 只影响选谁，不进权重</text>
+
+  <!-- 共享专家直接吃 b -->
+  <path class="flow" d="M1455,160 L1085,160 L1085,452 L1160,452 L1160,468"/>
+
+  <path class="flow" d="M1570,430 L1570,448"/>
+  <line class="bus" x1="1292" y1="450" x2="1952" y2="450"/>
+  <line class="tap" x1="1292" y1="450" x2="1292" y2="468"/>
+  <line class="tap" x1="1424" y1="450" x2="1424" y2="468"/>
+  <line class="tap" x1="1556" y1="450" x2="1556" y2="468"/>
+  <line class="tap" x1="1688" y1="450" x2="1688" y2="468"/>
+  <line class="tap" x1="1820" y1="450" x2="1820" y2="468"/>
+  <line class="tap" x1="1952" y1="450" x2="1952" y2="468"/>
+
+  <rect class="shared" x="1100" y="470" width="120" height="64"/>
+  <text class="lbl" x="1160" y="497">共享</text>
+  <text class="lbl2" x="1160" y="517">2304 · fp8</text>
+
+  <rect class="routed" x="1232" y="470" width="120" height="64"/>
+  <text class="lbl" x="1292" y="497">专家 1</text><text class="lbl2" x="1292" y="517">SwiGLU 2304 · fp4</text>
+  <rect class="routed" x="1364" y="470" width="120" height="64"/>
+  <text class="lbl" x="1424" y="497">专家 2</text><text class="lbl2" x="1424" y="517">SwiGLU 2304 · fp4</text>
+  <rect class="routed" x="1496" y="470" width="120" height="64"/>
+  <text class="lbl" x="1556" y="497">专家 3</text><text class="lbl2" x="1556" y="517">SwiGLU 2304 · fp4</text>
+  <rect class="routed" x="1628" y="470" width="120" height="64"/>
+  <text class="lbl" x="1688" y="497">专家 4</text><text class="lbl2" x="1688" y="517">SwiGLU 2304 · fp4</text>
+  <rect class="routed" x="1760" y="470" width="120" height="64"/>
+  <text class="lbl" x="1820" y="497">专家 5</text><text class="lbl2" x="1820" y="517">SwiGLU 2304 · fp4</text>
+  <rect class="routed" x="1892" y="470" width="120" height="64"/>
+  <text class="lbl" x="1952" y="497">专家 6</text><text class="lbl2" x="1952" y="517">SwiGLU 2304 · fp4</text>
+
+  <line class="tap" x1="1292" y1="534" x2="1292" y2="588"/>
+  <line class="tap" x1="1424" y1="534" x2="1424" y2="588"/>
+  <line class="tap" x1="1556" y1="534" x2="1556" y2="588"/>
+  <line class="tap" x1="1688" y1="534" x2="1688" y2="588"/>
+  <line class="tap" x1="1820" y1="534" x2="1820" y2="588"/>
+  <line class="tap" x1="1952" y1="534" x2="1952" y2="588"/>
+  <line class="bus" x1="1292" y1="590" x2="1952" y2="590"/>
+  <path class="flow" d="M1622,590 L1622,601"/>
+  <use href="#oplus" x="1622" y="615"/>
+  <path class="flow" d="M1160,534 L1160,615 L1607,615"/>
+  <path class="flow" d="M1622,628 L1622,650"/>
+
+  <rect class="mergec" x="1472" y="655" width="300" height="54"/>
+  <text class="lbl" x="1622" y="678">M = y + z [N, 5120]</text>
+  <text class="lbl2" x="1622" y="698">y = Σ w_i · Expert_i；z = 共享专家</text>
+
+  <text class="note" x="1090" y="748">· 40 层全部走 MoE，没有 dense 层。</text>
+  <text class="note" x="1090" y="772">· 每专家 w1/w3 [2304, 5120]、w2 [5120, 2304] ≈ 35.4M；路由专家 fp4（32 元素一 scale）。</text>
+  <text class="note" x="1090" y="796">· 激活 (6+1) × 35.4M × 40 ≈ 9.9B / token；MTP/DSpark 层是 128 选 3。</text>
+
+  <!-- ================= ③ 对比表 ================= -->
+  <rect class="panel" x="30" y="930" width="2040" height="430"/>
+  <text class="ptitle" x="50" y="962">③ 逐项对比：专家更多、更小、精度更低，激活更少</text>
+
+  <rect class="rowbg" x="50" y="1012" width="2000" height="24"/>
+  <rect class="rowbg" x="50" y="1060" width="2000" height="24"/>
+  <rect class="rowbg" x="50" y="1108" width="2000" height="24"/>
+  <rect class="rowbg" x="50" y="1156" width="2000" height="24"/>
+  <rect class="rowbg" x="50" y="1204" width="2000" height="24"/>
+  <rect class="rowbg" x="50" y="1252" width="2000" height="24"/>
+  <rect class="rowbg" x="50" y="1300" width="2000" height="24"/>
+
+  <text class="big" x="60" y="1000" style="font-weight:700">项目</text>
+  <text class="big" x="520" y="1000" style="font-weight:700">V3-671B</text>
+  <text class="big" x="1180" y="1000" style="font-weight:700">V4.1-Flash</text>
+
+  <text class="big" x="60" y="1030">MoE 层数</text><text class="big" x="520" y="1030">58（前 3 层 dense）</text><text class="big" x="1180" y="1030">40（全部 MoE）</text>
+  <text class="big" x="60" y="1054">路由专家</text><text class="big" x="520" y="1054">256</text><text class="big" x="1180" y="1054">384</text>
+  <text class="big" x="60" y="1078">每 token 激活</text><text class="big" x="520" y="1078">8</text><text class="big" x="1180" y="1078">6</text>
+  <text class="big" x="60" y="1102">共享专家</text><text class="big" x="520" y="1102">1（2048）</text><text class="big" x="1180" y="1102">1（2304）</text>
+  <text class="big" x="60" y="1126">专家中间维</text><text class="big" x="520" y="1126">2048</text><text class="big" x="1180" y="1126">2304</text>
+  <text class="big" x="60" y="1150">单专家参数</text><text class="big" x="520" y="1150">44.0M</text><text class="big" x="1180" y="1150">35.4M</text>
+  <text class="big" x="60" y="1174">打分函数</text><text class="big" x="520" y="1174">sigmoid</text><text class="big" x="1180" y="1174">sqrt(softplus)</text>
+  <text class="big" x="60" y="1198">分组路由</text><text class="big" x="520" y="1198">8 组选 4 组 → 全局 top-8</text><text class="big" x="1180" y="1198">无，全局 top-6</text>
+  <text class="big" x="60" y="1222">选专家偏置</text><text class="big" x="520" y="1222">noaux_tc bias</text><text class="big" x="1180" y="1222">noaux_tc bias + bias_vl（图像）</text>
+  <text class="big" x="60" y="1246">权重缩放</text><text class="big" x="520" y="1246">归一化 × 2.5</text><text class="big" x="1180" y="1246">归一化 × 1.5</text>
+  <text class="big" x="60" y="1270">专家精度</text><text class="big" x="520" y="1270">fp8</text><text class="big" x="1180" y="1270">路由 fp4 / 共享 fp8</text>
+  <text class="big" x="60" y="1294">SwiGLU clamp</text><text class="big" x="520" y="1294">无</text><text class="big" x="1180" y="1294">10.0（up 双边 / gate 上界）</text>
+  <text class="big" x="60" y="1318">FFN 激活 / token</text><text class="big" x="520" y="1318">396M/层 × 58 ≈ 23.0B</text><text class="big" x="1180" y="1318">248M/层 × 40 ≈ 9.9B</text>
+
+  <text class="note" x="60" y="1344">总参 / 激活：V3 671B / 37B → V4.1 763B / ≈16B。专家更多、更小、精度更低，换同等容量下更少的激活和更小的权重体积。</text>
+
+  <text class="note" x="40" y="1420" fill="#888">来源：V3 inference/model.py L535-L700、configs/config_671B.json · V4.1 inference/model.py L794-L906、config.json（MoE 段）</text>
+</svg>
