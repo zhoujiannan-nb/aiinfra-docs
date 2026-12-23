@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2800" height="1400" viewBox="0 0 2800 1400">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#6B6459"/>
+    </marker>
+    <marker id="arrowv" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#9B7BC4"/>
+    </marker>
+    <style>
+      .bg { fill: #F7F4EC; }
+      .title { font: 700 28px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; }
+      .sub { font: 13px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #6B6459; }
+      .panel { font: 700 18px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; }
+      .lbl { font: 700 14px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; }
+      .txt { font: 12px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #3A352C; }
+      .tiny { font: 10px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #6B6459; }
+      .mono { font: 12px Consolas, 'Microsoft YaHei', monospace; fill: #2D2A24; }
+      .math { font: 15px 'Cambria Math', 'Times New Roman', 'Microsoft YaHei', serif; fill: #2D2A24; }
+      .box { fill: #FFFDF7; stroke: #C9B27A; stroke-width: 1.5; }
+      .green { fill: #DFF0DF; stroke: #8FBF8F; stroke-width: 1.4; }
+      .blue { fill: #D8E8FA; stroke: #7FA8D9; stroke-width: 1.4; }
+      .violet { fill: #E4D8F5; stroke: #9B7BC4; stroke-width: 1.4; }
+      .merge { fill: #FFF9E9; stroke: #C9B27A; stroke-width: 1.6; }
+      .formula { fill: #FFFFFF; stroke: #B9A26B; stroke-width: 1.6; }
+      .arrow { stroke: #6B6459; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .arrowv { stroke: #9B7BC4; stroke-width: 1.6; fill: none; marker-end: url(#arrowv); }
+      .center { text-anchor: middle; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="2800" height="1400"/>
+
+  <text class="title" x="60" y="50">DeepSeek-V4.1-1017 · 输入 Embedding 与 Engram 注入</text>
+  <text class="sub" x="60" y="80">文本 / 图片 → h [N, 5120]；mHC 展开 → H [N, 4, 5120]；Engram 在 Layer 1 / 14 入口写回</text>
+
+  <!-- ================= ① 文本 / 图像 ================= -->
+  <text class="panel" x="60" y="124">① 文本 / 图片 → h [N, 5120]</text>
+
+  <!-- 文本 -->
+  <text class="lbl" x="80" y="160">文本</text>
+  <rect class="green" x="80" y="170" width="300" height="54" rx="8"/>
+  <text class="lbl" x="100" y="202">文本字符串</text>
+
+  <rect class="green" x="80" y="248" width="300" height="54" rx="8"/>
+  <text class="lbl" x="100" y="280">Tokenizer（BPE）</text>
+
+  <rect class="green" x="80" y="326" width="300" height="54" rx="8"/>
+  <text class="lbl" x="100" y="358">token ids [N_text]</text>
+
+  <rect class="green" x="80" y="404" width="300" height="70" rx="8"/>
+  <text class="lbl" x="100" y="432">查表 embed.weight</text>
+  <text class="txt" x="100" y="454">[129280, 5120]</text>
+
+  <rect class="green" x="80" y="498" width="300" height="54" rx="8"/>
+  <text class="lbl" x="100" y="530">h_text [N_text, 5120]</text>
+
+  <path class="arrow" d="M230,224 L230,248"/>
+  <path class="arrow" d="M230,302 L230,326"/>
+  <path class="arrow" d="M230,380 L230,404"/>
+  <path class="arrow" d="M230,474 L230,498"/>
+
+  <text class="tiny" x="80" y="580">图片占位符 &lt;｜deepseek_image｜&gt; 只占 1 个 token（id 129264）</text>
+
+  <!-- 图片 -->
+  <text class="lbl" x="560" y="160">图片 / Figure</text>
+  <rect class="blue" x="560" y="170" width="400" height="54" rx="8"/>
+  <text class="lbl" x="580" y="202">图片字节（base64 / URL / path）</text>
+
+  <rect class="blue" x="560" y="248" width="400" height="54" rx="8"/>
+  <text class="lbl" x="580" y="280">PIL RGB → resize / pad</text>
+
+  <rect class="blue" x="560" y="326" width="400" height="70" rx="8"/>
+  <text class="lbl" x="580" y="354">patch 14×14</text>
+  <text class="txt" x="580" y="376">[N_patch, 3, 14, 14]</text>
+
+  <rect class="blue" x="560" y="420" width="400" height="70" rx="8"/>
+  <text class="lbl" x="580" y="448">ViT ×32（2D RoPE，双向）</text>
+  <text class="txt" x="580" y="470">[N_patch, 1024]</text>
+
+  <rect class="blue" x="560" y="514" width="400" height="70" rx="8"/>
+  <text class="lbl" x="580" y="542">Aligner 3×3</text>
+  <text class="txt" x="580" y="564">9216 → 5120 · [L, 5120]</text>
+
+  <rect class="blue" x="560" y="608" width="400" height="70" rx="8"/>
+  <text class="lbl" x="580" y="636">span 布局</text>
+  <text class="txt" x="580" y="658">[START] + (IMG×n_w + NL)×n_h + [END]</text>
+
+  <path class="arrow" d="M760,224 L760,248"/>
+  <path class="arrow" d="M760,302 L760,326"/>
+  <path class="arrow" d="M760,396 L760,420"/>
+  <path class="arrow" d="M760,490 L760,514"/>
+  <path class="arrow" d="M760,584 L760,608"/>
+
+  <!-- merge -->
+  <rect class="merge" x="250" y="720" width="720" height="90" rx="10"/>
+  <text class="lbl" x="270" y="750">merge → h [N, 5120]</text>
+  <text class="txt" x="270" y="776">文本位置用 embedding；图像 span 行被 Aligner 行覆盖</text>
+  <text class="txt" x="270" y="796">START / END / NEWLINE 用学到的 [5120]</text>
+
+  <path class="arrow" d="M230,552 L230,690 L330,690 L330,720"/>
+  <path class="arrow" d="M760,678 L760,720"/>
+
+  <rect class="merge" x="450" y="850" width="400" height="70" rx="10"/>
+  <text class="lbl" x="470" y="878">mHC 展开</text>
+  <text class="txt" x="470" y="900">H [N, 4, 5120] · 4 条残差流</text>
+  <path class="arrow" d="M610,810 L610,850"/>
+
+  <!-- 时间线 -->
+  <line x1="80" y1="1010" x2="1250" y2="1010" stroke="#B9A26B" stroke-width="2"/>
+  <rect class="green" x="90" y="990" width="80" height="40" rx="6"/>
+  <text class="tiny center" x="130" y="1015">embed</text>
+  <rect class="box" x="200" y="990" width="50" height="40" rx="6"/>
+  <text class="tiny center" x="225" y="1015">L0</text>
+  <rect class="violet" x="300" y="990" width="140" height="40" rx="6"/>
+  <text class="tiny center" x="370" y="1015">★ Engram(1)</text>
+  <rect class="box" x="470" y="990" width="50" height="40" rx="6"/>
+  <text class="tiny center" x="495" y="1015">L1</text>
+  <rect class="box" x="550" y="990" width="40" height="40" rx="6"/>
+  <text class="tiny center" x="570" y="1015">…</text>
+  <rect class="box" x="620" y="990" width="60" height="40" rx="6"/>
+  <text class="tiny center" x="650" y="1015">L13</text>
+  <rect class="violet" x="710" y="990" width="150" height="40" rx="6"/>
+  <text class="tiny center" x="785" y="1015">★ Engram(14)</text>
+  <rect class="box" x="890" y="990" width="60" height="40" rx="6"/>
+  <text class="tiny center" x="920" y="1015">L14</text>
+  <rect class="box" x="980" y="990" width="80" height="40" rx="6"/>
+  <text class="tiny center" x="1020" y="1015">… L39</text>
+
+  <text class="tiny" x="80" y="1060">Engram 不在 embedding 阶段；它在 Layer 1 / 14 的 Block 入口写回 H。</text>
+
+  <!-- 形状账 -->
+  <rect class="box" x="80" y="1100" width="1220" height="220" rx="10"/>
+  <text class="lbl" x="100" y="1130">形状账</text>
+  <text class="txt" x="100" y="1160">文本：N_text 个 id → [N_text, 5120]</text>
+  <text class="txt" x="100" y="1188">图片：L = n_h · n_w → [L, 5120]；span = L + n_h + 2</text>
+  <text class="txt" x="100" y="1216">merge：h [N, 5120]，N = N_text - n_img + Σ span_len</text>
+  <text class="txt" x="100" y="1244">mHC：H [N, 4, 5120]（4 条残差流）</text>
+  <text class="txt" x="100" y="1272">Engram：H' = H + g · m，形状仍是 [N, 4, 5120]</text>
+
+  <!-- ================= ② Engram ================= -->
+  <text class="panel" x="1380" y="124">② Engram：Layer 1 / 14 入口注入</text>
+
+  <!-- 哈希流程 -->
+  <rect class="violet" x="1410" y="170" width="160" height="70" rx="8"/>
+  <text class="txt center" x="1490" y="198">token ids</text>
+  <text class="txt center" x="1490" y="218">[N]</text>
+
+  <rect class="violet" x="1585" y="170" width="160" height="70" rx="8"/>
+  <text class="txt center" x="1665" y="198">压缩 id</text>
+  <text class="txt center" x="1665" y="218">129280→99092</text>
+
+  <rect class="violet" x="1760" y="170" width="160" height="70" rx="8"/>
+  <text class="txt center" x="1840" y="198">2/3/4-gram</text>
+  <text class="txt center" x="1840" y="218">rolling XOR</text>
+
+  <rect class="violet" x="1935" y="170" width="160" height="70" rx="8"/>
+  <text class="txt center" x="2015" y="198">3 阶 × 8 头</text>
+  <text class="txt center" x="2015" y="218">= 24 行</text>
+
+  <rect class="violet" x="2110" y="170" width="160" height="70" rx="8"/>
+  <text class="txt center" x="2190" y="198">查表</text>
+  <text class="txt center" x="2190" y="218">24×256 = 6144</text>
+
+  <rect class="violet" x="2285" y="170" width="160" height="70" rx="8"/>
+  <text class="txt center" x="2365" y="198">wkv</text>
+  <text class="txt center" x="2365" y="218">6144→25600</text>
+
+  <rect class="violet" x="2460" y="170" width="160" height="70" rx="8"/>
+  <text class="txt center" x="2540" y="198">key / value</text>
+  <text class="txt center" x="2540" y="218">4×5120 / 5120</text>
+
+  <path class="arrow" d="M1570,205 L1585,205"/>
+  <path class="arrow" d="M1745,205 L1760,205"/>
+  <path class="arrow" d="M1920,205 L1935,205"/>
+  <path class="arrow" d="M2095,205 L2110,205"/>
+  <path class="arrow" d="M2270,205 L2285,205"/>
+  <path class="arrow" d="M2445,205 L2460,205"/>
+  <text class="tiny" x="1410" y="265">每层一张 3.84 亿行表；L1 / L14 各一张，独立乘数与素数桶。</text>
+
+  <!-- 24 列桶布局 -->
+  <rect class="box" x="1410" y="320" width="460" height="300" rx="10"/>
+  <text class="lbl" x="1430" y="350">24 列桶布局</text>
+  <text class="txt" x="1430" y="390">2-gram × 8 头</text>
+  <text class="txt" x="1430" y="420">3-gram × 8 头</text>
+  <text class="txt" x="1430" y="450">4-gram × 8 头</text>
+  <text class="lbl" x="1430" y="490">= 24 行 × 256 维</text>
+  <text class="txt" x="1430" y="520">每行是 256 维 latent</text>
+  <text class="txt" x="1430" y="550">不同 (阶, 头) 落独立素数桶</text>
+  <text class="txt" x="1430" y="580">3.84 亿行 = 24 段桶之和</text>
+
+  <rect class="box" x="1410" y="650" width="460" height="100" rx="10"/>
+  <text class="lbl" x="1430" y="680">注入位置</text>
+  <text class="txt" x="1430" y="706">Engram 不在 embedding 阶段</text>
+  <text class="txt" x="1430" y="728">embedding 只产生 h [N, 5120] → mHC 展开 H [N, 4, 5120]</text>
+  <text class="txt" x="1430" y="746">在 Layer 1 / 14 的 Block 入口各写一次</text>
+
+  <!-- 注入图 -->
+  <rect class="merge" x="2100" y="340" width="300" height="60" rx="8"/>
+  <text class="lbl center" x="2250" y="376">H [N, 4, 5120]</text>
+
+  <rect class="box" x="2100" y="420" width="300" height="46" rx="6"/>
+  <text class="txt center" x="2250" y="448">key k_i [5120]（每条流）</text>
+
+  <rect class="box" x="2100" y="476" width="300" height="46" rx="6"/>
+  <text class="txt center" x="2250" y="504">value m_i [5120]（4 流共享）</text>
+
+  <rect class="box" x="2100" y="532" width="300" height="46" rx="6"/>
+  <text class="txt center" x="2250" y="560">gate g_i [N, 4]（门控系数）</text>
+
+  <rect class="formula" x="2100" y="600" width="560" height="170" rx="8"/>
+  <text class="math" x="2120" y="634" xml:space="preserve"><tspan font-style="italic">dot</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>&#8194;=&#8194;⟨</tspan><tspan font-style="italic">h</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>,&#8194;</tspan><tspan font-style="italic">k</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>⟩</tspan><tspan baseline-shift="sub" font-size="9">w</tspan><tspan>&#8194;/&#8194;(‖</tspan><tspan font-style="italic">h</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>‖·‖</tspan><tspan font-style="italic">k</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>‖)&#8194;·&#8194;√D</tspan></text>
+  <text class="math" x="2120" y="668" xml:space="preserve"><tspan font-style="italic">g</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>&#8194;=&#8194;sigmoid(&#8194;sign(</tspan><tspan font-style="italic">dot</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>)&#8194;·&#8194;√|</tspan><tspan font-style="italic">dot</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>|&#8194;)</tspan></text>
+  <text class="math" x="2120" y="706" xml:space="preserve"><tspan font-style="italic">h</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>′&#8194;=&#8194;</tspan><tspan font-style="italic">h</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>&#8194;+&#8194;</tspan><tspan font-style="italic">g</tspan><tspan baseline-shift="sub" font-size="9">i</tspan><tspan>&#8194;·&#8194;</tspan><tspan font-style="italic">m</tspan><tspan baseline-shift="sub" font-size="9">i</tspan></text>
+  <text class="tiny" x="2120" y="742">g 是门控系数（sigmoid 输出，0~1）；m 是 value，4 条流共享；g 每条流一个</text>
+
+  <rect class="merge" x="2100" y="800" width="300" height="60" rx="8"/>
+  <text class="lbl center" x="2250" y="836">H' [N, 4, 5120]</text>
+
+  <path class="arrowv" d="M2100,370 L2050,370 L2050,600 L2100,600"/>
+  <path class="arrowv" d="M2250,578 L2250,600"/>
+  <path class="arrowv" d="M2250,770 L2250,800"/>
+  <path class="arrowv" d="M2620,205 L2680,205 L2680,443 L2400,443"/>
+  <text class="tiny" x="2640" y="300">key/value</text>
+
+  <!-- 形状账 -->
+  <rect class="box" x="2100" y="890" width="560" height="200" rx="10"/>
+  <text class="lbl" x="2120" y="920">Engram 形状账</text>
+  <text class="txt" x="2120" y="950">lookup: [N, 24, 256] → [N, 6144]</text>
+  <text class="txt" x="2120" y="978">wkv: [N, 6144] → [N, 25600]</text>
+  <text class="txt" x="2120" y="1006">key: [N, 4, 5120]；value: [N, 5120]</text>
+  <text class="txt" x="2120" y="1034">gate: [N, 4]</text>
+  <text class="txt" x="2120" y="1062">h': [N, 4, 5120]（形状不变）</text>
+</svg>

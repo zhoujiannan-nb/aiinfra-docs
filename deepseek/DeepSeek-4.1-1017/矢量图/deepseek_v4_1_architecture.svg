@@ -1,0 +1,270 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1560" viewBox="0 0 1900 1560">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4A90E2"/>
+    </marker>
+    <marker id="arrowPink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#C2185B"/>
+    </marker>
+    <g id="oplus">
+      <circle r="13" fill="#fff" stroke="#333" stroke-width="2"/>
+      <line x1="-7" y1="0" x2="7" y2="0" stroke="#333" stroke-width="2"/>
+      <line x1="0" y1="-7" x2="0" y2="7" stroke="#333" stroke-width="2"/>
+    </g>
+    <g id="db">
+      <rect x="-95" y="-26" width="190" height="52" fill="#FFF1CC" stroke="#B8860B" stroke-width="1.5"/>
+      <ellipse cx="0" cy="26" rx="95" ry="9" fill="#FFF1CC" stroke="#B8860B" stroke-width="1.5"/>
+      <ellipse cx="0" cy="-26" rx="95" ry="9" fill="#FFF6E0" stroke="#B8860B" stroke-width="1.5"/>
+    </g>
+  </defs>
+
+  <style>
+    .panel{fill:#F7FAFF;stroke:#4A90E2;stroke-width:2;stroke-dasharray:9 6;}
+    .block{fill:#FFF3D6;stroke:#333;stroke-width:2;}
+    .shared{fill:#D9EAD3;stroke:#333;stroke-width:2;}
+    .routed{fill:#DCE8F7;stroke:#333;stroke-width:2;}
+    .router{fill:#FFE9B8;stroke:#333;stroke-width:2;}
+    .hc{fill:#E8DEF5;stroke:#7E57C2;stroke-width:2;}
+    .engram{fill:#FCE4EC;stroke:#C2185B;stroke-width:2;}
+    .draft{fill:#FFF8E1;stroke:#F9A825;stroke-width:2;}
+    .idxB{fill:#E1F5FE;stroke:#0277BD;stroke-width:2;}
+    .txt{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#1a1a1a;font-size:15px;}
+    .txt-b{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#1a1a1a;font-size:16px;font-weight:700;}
+    .sub{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#444;font-size:12.5px;}
+    .dim{font-family:Consolas,'Courier New',monospace;fill:#666;font-size:13px;}
+    .title{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#111;font-size:24px;font-weight:700;}
+    .ptitle{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#15417e;font-size:18px;font-weight:700;}
+    .arr{stroke:#333;stroke-width:2;fill:none;marker-end:url(#arrow);}
+    .arrB{stroke:#4A90E2;stroke-width:2;fill:none;stroke-dasharray:7 5;marker-end:url(#arrowBlue);}
+    .arrP{stroke:#C2185B;stroke-width:2;fill:none;stroke-dasharray:7 5;marker-end:url(#arrowPink);}
+    .bus{stroke:#333;stroke-width:2;fill:none;}
+    .bypass{stroke:#777;stroke-width:2;fill:none;marker-end:url(#arrow);}
+  </style>
+
+  <rect width="1900" height="1560" fill="#ffffff"/>
+
+  <text class="title" x="40" y="48">DeepSeek-V4.1-Flash-1017 架构总图（763B 总参 / ≈16B 激活 · 滑窗 128 + 压缩 top-512 · 超连接 ×4 · Engram 记忆 · fp4 专家）</text>
+
+  <!-- ============ 左：Block（Hyper-Connections） ============ -->
+  <rect class="panel" x="40" y="80" width="430" height="1310" rx="14"/>
+  <text class="ptitle" x="58" y="110">主干（Transformer.forward）</text>
+  <text class="sub" x="58" y="132">token 一份，残差流 4 份（hc_mult=4）</text>
+
+  <text class="dim" x="255" y="1338" text-anchor="middle">H [B,S,4,5120]（4 份残差副本）</text>
+  <line class="arr" x1="255" y1="1325" x2="255" y2="1300"/>
+
+  <rect class="hc" x="135" y="1256" width="240" height="44" rx="8"/>
+  <text class="txt" x="255" y="1274" text-anchor="middle">hc_pre：4 份 → 1 份</text>
+  <text class="sub" x="255" y="1292" text-anchor="middle">Σ pre_i·H_i（pre ← 上一层 FFN）</text>
+  <line class="arr" x1="255" y1="1256" x2="255" y2="1226"/>
+
+  <rect class="block" x="135" y="1182" width="240" height="42" rx="8"/>
+  <text class="txt" x="255" y="1208" text-anchor="middle">attn_norm（RMSNorm）</text>
+  <line class="arr" x1="255" y1="1182" x2="255" y2="1152"/>
+
+  <rect class="block" x="105" y="1046" width="300" height="104" rx="10"/>
+  <text class="txt-b" x="255" y="1072" text-anchor="middle">Attention（MLA + 稀疏检索）</text>
+  <text class="sub" x="255" y="1094" text-anchor="middle">1 条 512 维 KV latent · 无 kv_b_proj</text>
+  <text class="sub" x="255" y="1112" text-anchor="middle">窗口 128 ∥ 压缩 top-512</text>
+  <text class="sub" x="255" y="1130" text-anchor="middle">细节见右上 ↗</text>
+  <line class="arr" x1="255" y1="1046" x2="255" y2="1014"/>
+
+  <rect class="hc" x="105" y="950" width="300" height="60" rx="8"/>
+  <text class="txt-b" x="255" y="974" text-anchor="middle">hc_post：1 份 → 4 份</text>
+  <text class="sub" x="255" y="994" text-anchor="middle">post·A + comb·H（Sinkhorn 双随机）</text>
+  <line class="arr" x1="255" y1="950" x2="255" y2="912"/>
+
+  <text class="dim" x="255" y="900" text-anchor="middle">H' [B,S,4,5120]</text>
+  <text class="sub" x="255" y="882" text-anchor="middle" font-size="11.5">本层 attn 算出的 pre 系数 → 本层 FFN 用</text>
+  <line class="arr" x1="255" y1="870" x2="255" y2="864"/>
+
+  <rect class="hc" x="135" y="818" width="240" height="44" rx="8"/>
+  <text class="txt" x="255" y="836" text-anchor="middle">hc_pre：4 份 → 1 份</text>
+  <text class="sub" x="255" y="854" text-anchor="middle">Σ pre_i·H_i（pre ← 本层 attn）</text>
+  <line class="arr" x1="255" y1="818" x2="255" y2="786"/>
+
+  <rect class="block" x="135" y="742" width="240" height="42" rx="8"/>
+  <text class="txt" x="255" y="768" text-anchor="middle">ffn_norm（RMSNorm）</text>
+  <line class="arr" x1="255" y1="742" x2="255" y2="710"/>
+
+  <rect class="block" x="105" y="600" width="300" height="108" rx="10"/>
+  <text class="txt-b" x="255" y="628" text-anchor="middle">MoE（fp4 专家）</text>
+  <text class="sub" x="255" y="650" text-anchor="middle">384 选 6 + 共享专家 ×1 · inter 2304</text>
+  <text class="sub" x="255" y="668" text-anchor="middle">√softplus 打分 · noaux_tc bias</text>
+  <text class="sub" x="255" y="686" text-anchor="middle">SwiGLU clamp 10 · 图像 token 用 bias_vl</text>
+  <line class="arr" x1="255" y1="600" x2="255" y2="568"/>
+
+  <rect class="hc" x="105" y="502" width="300" height="60" rx="8"/>
+  <text class="txt-b" x="255" y="526" text-anchor="middle">hc_post：1 份 → 4 份</text>
+  <text class="sub" x="255" y="546" text-anchor="middle">ffn 的 pre 系数随 H'' 传给下一层 attn</text>
+  <line class="arr" x1="255" y1="502" x2="255" y2="470"/>
+  <text class="dim" x="255" y="458" text-anchor="middle">H'' [B,S,4,5120]（→ 下一层 ×40）</text>
+
+  <path class="bypass" d="M255,1318 L80,1318 L80,980 L103,980"/>
+  <path class="bypass" d="M255,930 L80,930 L80,532 L103,532"/>
+  <text class="sub" x="255" y="1362" text-anchor="middle" font-size="11" fill="#777">comb 混合旧残差（双随机 → 守恒）</text>
+  <text class="engram" x="58" y="1384" style="fill:#C2185B;font-size:12px;font-weight:700;">层 1、14 进入 Block 前先注入 Engram → 右下粉色面板</text>
+
+  <!-- ============ 右上：Attention 内部 ============ -->
+  <rect class="panel" x="510" y="80" width="1350" height="600" rx="12"/>
+  <text class="ptitle" x="528" y="110">Attention 内部（每层）—— 一条 latent，两个 KV 来源</text>
+
+  <text class="dim" x="1185" y="138" text-anchor="middle">a [B,S,5120]（attn_norm 输出）</text>
+  <line class="bus" x1="1185" y1="144" x2="1185" y2="152"/>
+  <line class="bus" x1="640" y1="152" x2="1370" y2="152"/>
+  <line class="arr" x1="640" y1="152" x2="640" y2="163"/>
+  <line class="arr" x1="1370" y1="152" x2="1370" y2="163"/>
+
+  <rect class="block" x="560" y="165" width="150" height="52" rx="8"/>
+  <text class="txt" x="635" y="187" text-anchor="middle">wq_a</text>
+  <text class="dim" x="635" y="207" text-anchor="middle">[1280,5120]</text>
+  <line class="arr" x1="710" y1="191" x2="723" y2="191"/>
+  <rect class="block" x="725" y="165" width="105" height="52" rx="8"/>
+  <text class="txt" x="777" y="187" text-anchor="middle">q_norm</text>
+  <text class="dim" x="777" y="207" text-anchor="middle">RMS(1280)</text>
+  <line class="arr" x1="830" y1="191" x2="843" y2="191"/>
+  <rect class="block" x="845" y="165" width="175" height="52" rx="8"/>
+  <text class="txt" x="932" y="187" text-anchor="middle">wq_b</text>
+  <text class="dim" x="932" y="207" text-anchor="middle">1280 → 64×512</text>
+  <line class="arr" x1="1020" y1="191" x2="1033" y2="191"/>
+  <rect class="routed" x="1035" y="165" width="185" height="52" rx="8"/>
+  <text class="txt" x="1127" y="187" text-anchor="middle">q [B,S,64,512]</text>
+  <text class="sub" x="1127" y="207" text-anchor="middle">尾 64 维 RoPE（YaRN 65K×16）</text>
+
+  <rect class="block" x="1285" y="165" width="140" height="52" rx="8"/>
+  <text class="txt" x="1355" y="187" text-anchor="middle">wkv</text>
+  <text class="dim" x="1355" y="207" text-anchor="middle">[512,5120]</text>
+  <line class="arr" x1="1425" y1="191" x2="1438" y2="191"/>
+  <rect class="block" x="1440" y="165" width="105" height="52" rx="8"/>
+  <text class="txt" x="1492" y="187" text-anchor="middle">kv_norm</text>
+  <text class="dim" x="1492" y="207" text-anchor="middle">RMS(512)</text>
+  <line class="arr" x1="1545" y1="191" x2="1558" y2="191"/>
+  <rect class="routed" x="1560" y="165" width="250" height="52" rx="8"/>
+  <text class="txt" x="1685" y="187" text-anchor="middle">latent [B,S,512]</text>
+  <text class="sub" x="1685" y="207" text-anchor="middle">448 nope ∥ 64 rope · fp8</text>
+
+  <text class="sub" x="1685" y="238" text-anchor="middle" fill="#C62828">★ 无 kv_b_proj：latent 既是 K 也是 V</text>
+
+  <rect class="routed" x="560" y="240" width="150" height="44" rx="8"/>
+  <text class="txt" x="635" y="258" text-anchor="middle">qr [B,S,1280]</text>
+  <text class="sub" x="635" y="276" text-anchor="middle">q 低秩表示</text>
+  <line class="arr" x1="635" y1="217" x2="635" y2="238"/>
+  <text class="sub" x="725" y="266" text-anchor="start">★ indexer 借道 qr 当 q，不另投影（见右下）</text>
+
+  <use href="#db" x="700" y="380"/>
+  <text class="sub" x="700" y="340" text-anchor="middle">窗口 ring buffer（每层私有）</text>
+  <text class="sub" x="700" y="426" text-anchor="middle">最近 128 token × 512 · fp8</text>
+  <use href="#db" x="1350" y="380"/>
+  <text class="sub" x="1350" y="340" text-anchor="middle">压缩 KV cache（4 层共享）</text>
+  <text class="sub" x="1350" y="426" text-anchor="middle">层 2/8/14/20 写入 · 位置 = j×ratio</text>
+
+  <path class="arr" d="M1580,217 V250 H700 V352"/>
+  <text class="sub" x="1000" y="243" text-anchor="middle" font-size="11.5">每步写入本层窗口</text>
+  <path class="arr" d="M1685,217 V300 H1350 V352"/>
+  <path class="arrB" d="M1842,818 C1885,690 1700,450 1452,382"/>
+  <text class="sub" x="1745" y="620" style="fill:#15417e;" text-anchor="middle" font-size="11.5">来自下方压缩器面板</text>
+
+  <path class="arr" d="M1127,217 V458"/>
+  <path class="arr" d="M700,408 V458"/>
+  <path class="arr" d="M1350,408 V458"/>
+
+  <rect class="block" x="560" y="460" width="860" height="90" rx="10"/>
+  <text class="txt-b" x="990" y="488" text-anchor="middle">sparse_attn（kernel.py L392）</text>
+  <text class="sub" x="990" y="512" text-anchor="middle">s = q·kvᵀ/√512 + attn_sink（每头可学习标量）</text>
+  <text class="sub" x="990" y="534" text-anchor="middle">O = softmax(s)·kv —— 只在 topk_idxs 指向的位置上算</text>
+
+  <rect class="idxB" x="1450" y="455" width="360" height="52" rx="8"/>
+  <text class="txt" x="1630" y="477" text-anchor="middle">topk_idxs [B,S,128+512]</text>
+  <text class="sub" x="1630" y="497" text-anchor="middle">窗口连续 idx ∥ 压缩 idx（+窗口 offset）</text>
+  <line class="arr" x1="1448" y1="481" x2="1422" y2="481"/>
+
+  <line class="arr" x1="700" y1="550" x2="700" y2="578"/>
+  <rect class="block" x="560" y="580" width="205" height="48" rx="8"/>
+  <text class="txt" x="662" y="600" text-anchor="middle">逆 RoPE</text>
+  <text class="sub" x="662" y="618" text-anchor="middle">o 尾 64 维反旋转</text>
+  <line class="arr" x1="765" y1="604" x2="793" y2="604"/>
+  <rect class="block" x="795" y="580" width="395" height="48" rx="8"/>
+  <text class="txt" x="992" y="600" text-anchor="middle">分组输出投影（o_groups=8）</text>
+  <text class="sub" x="992" y="618" text-anchor="middle">wo_a 块对角 8×[1024,4096] → wo_b [5120,8192]</text>
+  <line class="arr" x1="1190" y1="604" x2="1218" y2="604"/>
+  <rect class="routed" x="1220" y="580" width="240" height="48" rx="8"/>
+  <text class="txt" x="1340" y="600" text-anchor="middle">A [B,S,5120]</text>
+  <text class="sub" x="1340" y="618" text-anchor="middle">→ hc_post（1 份 → 4 份）</text>
+
+  <!-- ============ 右下：共享资源 ============ -->
+  <rect class="panel" x="510" y="720" width="1350" height="440" rx="12"/>
+  <text class="ptitle" x="528" y="750">全模型共享资源：只算几份，40 层复用</text>
+
+  <rect class="shared" x="530" y="770" width="1310" height="96" rx="8"/>
+  <text class="txt-b" x="1185" y="796" text-anchor="middle">Compressor 压缩器 ×4 —— 仅层 2 / 8 / 14 / 20</text>
+  <text class="sub" x="1185" y="818" text-anchor="middle">wkv + wgate：每 ratio 个 token 组内 softmax 加权池化 → 1 个 512 维 latent（fp32）</text>
+  <text class="sub" x="1185" y="838" text-anchor="middle">未凑满的尾巴存 kv_state/score_state，decode 凑满才吐 · 输出前 RMSNorm · 不做 RoPE（indexer 要用未旋转形式）</text>
+  <text class="sub" x="1185" y="858" text-anchor="middle">压缩位置 RoPE θ=160000 · ratio：层 2–19 为 2，层 20–39 为 1（层 0/1 无压缩，纯滑窗 + 基础 θ=10000）</text>
+  <line class="arr" x1="1185" y1="866" x2="1185" y2="884"/>
+
+  <rect class="idxB" x="530" y="886" width="1310" height="110" rx="8"/>
+  <text class="txt-b" x="1185" y="912" text-anchor="middle">Indexer ×8 —— 层 2/8/14/20/24/28/32/36（两级 top-k）</text>
+  <text class="sub" x="1185" y="934" text-anchor="middle">q ← 各层 qr（不另投影）；k ← 压缩 latent 派生（仅 owns_k 的 4 层算，存共享 k_cache，长 S/ratio）</text>
+  <text class="sub" x="1185" y="954" text-anchor="middle">score = Σ_h weights_proj·ReLU(q·k/√128)；一级候选块仅层 20：2048 块 × 每块 8 位置（最新块强制入选）</text>
+  <text class="sub" x="1185" y="974" text-anchor="middle">二级 top-512 → 按位置排序返回；其余 32 层经 shared_attn 运行时对象复用 topk_idxs</text>
+  <path class="arrB" d="M1842,940 C1880,780 1730,560 1700,511"/>
+
+  <line class="arr" x1="1185" y1="996" x2="1185" y2="1014"/>
+  <rect class="routed" x="530" y="1016" width="1310" height="128" rx="8"/>
+  <text class="txt-b" x="1185" y="1042" text-anchor="middle">KV cache 显存账（32K 上下文）</text>
+  <text class="sub" x="1185" y="1066" text-anchor="middle">窗口：40 层 × 128 × 512 = 2.6M（固定）｜ 压缩：(3×16K+32K)×512 ≈ 41M ｜ 索引 k：(3×16K+32K)×128 ≈ 10.5M</text>
+  <text class="sub" x="1185" y="1088" text-anchor="middle">合计 ≈55M 数 vs V3 同上下文 1.15G（61 层×576）≈ 1/20 —— 1M 上下文 ≈1.6GB/请求（fp8）</text>
+  <text class="sub" x="1185" y="1110" text-anchor="middle">量化粒度：窗口 fp8·128 组 ｜ 压缩 KV fp4 值·16 组 ｜ 索引 k fp4·32 组（都按 fp8 字节存）</text>
+  <text class="sub" x="1185" y="1132" text-anchor="middle">"每层做一遍" → "全模型做 4 份（压缩 KV）/ 8 份（索引）然后共享"</text>
+
+  <!-- ============ 左下：Engram ============ -->
+  <rect class="panel" x="510" y="1200" width="630" height="230" rx="12"/>
+  <text class="ptitle" x="528" y="1228">Engram 记忆（层 1、14 各注入一次）</text>
+  <rect class="engram" x="530" y="1242" width="590" height="64" rx="8"/>
+  <text class="sub" x="825" y="1264" text-anchor="middle">① token → 压缩词表 129280 → 99092（NFKC+小写+去音调+空白折叠）</text>
+  <text class="sub" x="825" y="1286" text-anchor="middle">② rolling XOR 哈希 → 2/3/4-gram 各一列，每 (层,gram,头) 独立素数桶</text>
+  <rect class="engram" x="530" y="1314" width="590" height="64" rx="8"/>
+  <text class="sub" x="825" y="1336" text-anchor="middle">③ 查 2 张表：≈3.84 亿行 × 256 维 fp8（合计 ≈197B 参数）</text>
+  <text class="sub" x="825" y="1358" text-anchor="middle">④ wkv：24×256 → 5120×5 → key[B,S,4,5120] + value[B,S,5120]</text>
+  <rect class="engram" x="530" y="1386" width="590" height="36" rx="8"/>
+  <text class="sub" x="825" y="1409" text-anchor="middle">⑤ gate = sigmoid(带符号√|归一化点积|)；h += gate·value；图像位置 gate=0</text>
+  <path class="arrP" d="M528,1404 C505,1404 488,1394 472,1384"/>
+
+  <!-- ============ 右下：DSpark ============ -->
+  <rect class="panel" x="1170" y="1200" width="690" height="230" rx="12"/>
+  <text class="ptitle" x="1188" y="1228">DSpark 投机解码（3 层草稿 × 5 token/步）</text>
+  <rect class="draft" x="1190" y="1242" width="650" height="44" rx="8"/>
+  <text class="sub" x="1515" y="1260" text-anchor="middle">主干路过层 37/38/39 时存下注意力子层输入（hc 4 份的均值）</text>
+  <text class="sub" x="1515" y="1278" text-anchor="middle">→ main_proj + main_norm → main_x</text>
+  <rect class="draft" x="1190" y="1294" width="650" height="44" rx="8"/>
+  <text class="sub" x="1515" y="1312" text-anchor="middle">草稿输入 [真 token, noise×4] → mtp.0/1/2（每层 = 完整 Block）</text>
+  <text class="sub" x="1515" y="1330" text-anchor="middle">DSparkAttention 额外 cross-attend main_x</text>
+  <rect class="draft" x="1190" y="1346" width="650" height="36" rx="8"/>
+  <text class="sub" x="1515" y="1369" text-anchor="middle">markov_head（rank 256 词表往返）加 logit 偏置 + confidence_head 出置信分</text>
+
+  <!-- ============ 底部：图例 ============ -->
+  <rect class="panel" x="40" y="1460" width="1820" height="76" rx="12"/>
+  <rect class="block" x="60" y="1476" width="26" height="18"/>
+  <text class="sub" x="94" y="1490">计算</text>
+  <rect class="routed" x="160" y="1476" width="26" height="18"/>
+  <text class="sub" x="194" y="1490">张量/数据</text>
+  <rect class="shared" x="290" y="1476" width="26" height="18"/>
+  <text class="sub" x="324" y="1490">共享/缓存</text>
+  <rect class="hc" x="430" y="1476" width="26" height="18"/>
+  <text class="sub" x="464" y="1490">超连接</text>
+  <rect x="570" y="1476" width="26" height="18" fill="#E1F5FE" stroke="#0277BD" stroke-width="2"/>
+  <text class="sub" x="604" y="1490">索引/选择</text>
+  <rect class="engram" x="700" y="1476" width="26" height="18"/>
+  <text class="sub" x="734" y="1490">Engram</text>
+  <rect class="draft" x="830" y="1476" width="26" height="18"/>
+  <text class="sub" x="864" y="1490">投机</text>
+  <line x1="950" y1="1485" x2="975" y2="1485" stroke="#777" stroke-width="2"/>
+  <text class="sub" x="983" y="1490">残差旁路</text>
+  <line x1="1080" y1="1485" x2="1105" y2="1485" stroke="#4A90E2" stroke-width="2" stroke-dasharray="6 4"/>
+  <text class="sub" x="1113" y="1490">跨层共享</text>
+  <text class="sub" x="1250" y="1490">T = 已缓存 + 本次 token 数</text>
+  <text class="sub" x="60" y="1522">参数：763.2B 总（fp4 专家 557B + fp8 ≈204B + bf16/f32 ≈2.1B）· 权重 ≈510GB · 每 token 激活 ≈16B · 上下文 1M（YaRN 65K×16）· vocab 129280 · 40 层 · 64 头 × 512</text>
+</svg>

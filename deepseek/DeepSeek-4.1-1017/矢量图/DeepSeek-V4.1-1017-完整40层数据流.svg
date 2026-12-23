@@ -1,0 +1,1213 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="5680" viewBox="0 0 4000 5680">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#6B6459"/>
+    </marker>
+    <marker id="arrowg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#8A7A55"/>
+    </marker>
+    <marker id="arrowv" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#9B7BC4"/>
+    </marker>
+    <style>
+      .bg { fill: #F7F4EC; }
+      .title { font: 700 28px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #2D2A24; }
+      .sub { font: 13px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #6B6459; }
+      .h2 { font: 700 15px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #3A352C; }
+      .lbl { font: 700 15px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #2D2A24; }
+      .lbl2 { font: 10px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #7A7367; }
+      .chip { font: 700 12px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #2D2A24; text-anchor: middle; }
+      .chips { font: 9px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #4A453D; text-anchor: middle; }
+      .grouplbl { font: 700 12px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #5C6B7A; }
+      .note { font: 11px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #6B6459; }
+      .tiny { font: 10px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #7A7367; }
+      .cachebold { font: 700 15px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #2D2A24; }
+      .cachetxt { font: 12px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #3A352C; }
+      .center { text-anchor: middle; }
+      .end { text-anchor: end; }
+      .layer { fill: #FFFDF7; stroke: #C9B27A; stroke-width: 1.4; }
+      .group { fill: #FCFAF4; stroke: #C9B27A; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .merge { fill: #FFF9E9; stroke: #C9B27A; stroke-width: 1.4; }
+      .h20 { fill: #F0EAD8; stroke: #B9A26B; stroke-width: 1.6; }
+      .swa { fill: #DFF0DF; stroke: #8FBF8F; stroke-width: 1; }
+      .csaF { fill: #D8E8FA; stroke: #7FA8D9; stroke-width: 1; }
+      .csaR { fill: #E8EDF2; stroke: #9FB0C4; stroke-width: 1; }
+      .idxF { fill: #D9F0F2; stroke: #6FB5BC; stroke-width: 1; }
+      .moe { fill: #EFE0F5; stroke: #B98BC9; stroke-width: 1; }
+      .engram { fill: #E4D8F5; stroke: #9B7BC4; stroke-width: 1.4; }
+      .cache { fill: #EAF3FC; stroke: #7FA8D9; stroke-width: 1.4; stroke-dasharray: 6 4; }
+      .rail { stroke: #B9A26B; stroke-width: 2.2; fill: none; }
+      .arrow { stroke: #6B6459; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .arrowd { stroke: #8A7A55; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrowg); }
+      .arrowv { stroke: #9B7BC4; stroke-width: 1.5; fill: none; marker-end: url(#arrowv); }
+      .panel { font: 700 18px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #2D2A24; }
+      .tableh { font: 700 12px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #3A352C; }
+      .tablec { font: 11px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #3A352C; }
+      .tablec2 { font: 10.5px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #5C564D; }
+      .bandbg { fill: #FCFAF4; stroke: #C9B27A; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .bandtitle { font: 700 17px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #2D2A24; }
+      .boxh { font: 700 12.5px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #2D2A24; }
+      .boxt { font: 10.5px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #4A453D; }
+      .cfg { font: 11px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #4A453D; }
+      .ann { font: 7px 'Microsoft YaHei','Noto Sans CJK SC',sans-serif; fill: #4A453D; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="4000" height="5680"/>
+<text class="title" x="60" y="50">DeepSeek-V4.1-1017（Flash）完整数据流 · 输入 → 40 层主干 → 输出</text>
+<text class="sub" x="60" y="78">0-based 层号 · 每层 = hc(attn) + hc(MoE) · 残差流 H [B,S,4,5120]，子层内部才收成 [B,S,5120] · B=batch；S=本 chunk 长度（prefill），decode 时 S=1</text>
+<rect x="60" y="122" width="18" height="18" rx="3" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/>
+<text class="note" x="86" y="136">SWA 128（每层私有窗口）</text>
+<rect x="340" y="122" width="18" height="18" rx="3" fill="#D8E8FA" stroke="#7FA8D9" stroke-width="1"/>
+<text class="note" x="366" y="136">CSA Full（自算并发布）</text>
+<rect x="620" y="122" width="18" height="18" rx="3" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/>
+<text class="note" x="646" y="136">CSA Reuse（读最近发布）</text>
+<rect x="900" y="122" width="18" height="18" rx="3" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/>
+<text class="note" x="926" y="136">Index Full（发布 topk）</text>
+<rect x="1180" y="122" width="18" height="18" rx="3" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/>
+<text class="note" x="1206" y="136">MoE（384 选 6 + 1 共享）</text>
+<rect x="1500" y="122" width="18" height="18" rx="3" fill="#E4D8F5" stroke="#9B7BC4" stroke-width="1"/>
+<text class="note" x="1526" y="136">Engram（L1 / L14）</text>
+<rect x="1780" y="122" width="18" height="18" rx="3" fill="#EAF3FC" stroke="#7FA8D9" stroke-width="1"/>
+<rect x="1780" y="122" width="18" height="18" rx="3" fill="none" stroke="#7FA8D9" stroke-width="1" stroke-dasharray="4 3"/>
+<text class="note" x="1806" y="136">共享 C / I / topk / Cand（读最新发布）</text>
+<text class="note" x="60" y="168">↑ 本层写（发布）    ↳ 本层读（复用）</text>
+<text class="note" x="360" y="168">W=窗口 KV · C=压缩 KV · I=index key · topk=topk_idxs · Cand=candidates（一级候选块 mask）</text>
+<text class="note" x="1060" y="168">⌈S/2⌉=ratio 2 的压缩位置数；压缩 latent 代表一组 token（ratio 个）</text>
+<text class="note" x="60" y="194">RoPE：L0/1 纯滑窗用 θ=10000 无 YaRN；L2–39（ratio&gt;0）整层一套 freqs：θ=160000 + YaRN（65K×16→1M），q/窗口/压缩/index 同用</text>
+<rect class="group" x="2460" y="104" width="1480" height="108" rx="8"/>
+<text class="h2" x="2474" y="126">配置速览（config.json）</text>
+<text class="cfg" x="2474" y="146">D=5120 · 40 层 · 64 头×512（448 NoPE+64 RoPE）· q_lora 1280 · 输出 8 组×1024 · vocab 129280（embed/head 不 tie）</text>
+<text class="cfg" x="2474" y="164">窗口 128/层 · index_topk 512 → 每 query 可见 ≤640 位置 · kv_source 2/8/14/20 · index_source 2/8/14/20/24/28/32/36 · candidate 仅 L20（2048 块×8）</text>
+<text class="cfg" x="2474" y="182">ratio：L0–1=0 · L2–19=2 · L20–39=1 · MoE 384 选 6+1（inter 2304 · fp4 · √softplus · ×1.5 · clamp 10）· hc_mult=4（Sinkhorn×20）</text>
+<text class="cfg" x="2474" y="200">Engram：L1/L14 各 ≈3.84 亿行×256 fp8（≈197B）· 4-gram · 压缩词表 99092 · DSpark：3 草稿层 ×5 token（128 选 3）</text>
+<rect class="merge" x="60" y="240" width="460" height="56" rx="8"/>
+<text class="boxh" x="74" y="262">用户消息 / 带 &lt;image&gt; 的 TXT</text>
+<text class="boxt" x="74" y="278">encoding.py：render_message 模板拼接</text>
+<rect class="merge" x="60" y="316" width="460" height="56" rx="8"/>
+<text class="boxh" x="74" y="338">prompt 字符串（模板拼接）</text>
+<text class="boxt" x="74" y="354">&amp;lt;BOS&amp;gt;&amp;lt;｜User｜&gt;…&amp;lt;｜deepseek_image｜&gt;…</text>
+<text class="boxt" x="74" y="370">&amp;lt;｜Assistant｜&gt;&amp;lt;/think&amp;gt; · 多 block 间以 \n\n 连接</text>
+<rect class="merge" x="60" y="392" width="460" height="56" rx="8"/>
+<text class="boxh" x="74" y="414">BPE tokenizer → prompt_ids [S_text]</text>
+<text class="boxt" x="74" y="430">图像占位 = 1 个特殊 id 129264</text>
+<rect class="merge" x="60" y="468" width="460" height="72" rx="8"/>
+<text class="boxh" x="74" y="490">ParallelEmbedding 查表 [129280, 5120]</text>
+<text class="boxt" x="74" y="506">纯查表，无位置 embedding（位置全靠 RoPE）</text>
+<text class="boxt" x="74" y="522">→ h_text [B,S,5120] · bf16</text>
+<path class="arrow" d="M290,296 L290,316"/>
+<path class="arrow" d="M290,372 L290,392"/>
+<path class="arrow" d="M290,448 L290,468"/>
+<rect class="merge" x="580" y="240" width="560" height="56" rx="8"/>
+<text class="boxh" x="594" y="262">图片 bytes / URL / base64 → PIL → RGB</text>
+<text class="boxt" x="594" y="278">无 EXIF 旋转；alpha 丢弃合成</text>
+<rect class="merge" x="580" y="316" width="560" height="56" rx="8"/>
+<text class="boxh" x="594" y="338">plan_image_grid 尺寸规划</text>
+<text class="boxt" x="594" y="354">面积&lt;544² 先放大；token 数&gt;1024 解方程缩到上限内</text>
+<rect class="merge" x="580" y="392" width="560" height="56" rx="8"/>
+<text class="boxh" x="594" y="414">ImageOps.pad 灰(127) 补到 14 的倍数</text>
+<text class="boxt" x="594" y="430">保比例不拉伸；127 归一化后≈0</text>
+<rect class="merge" x="580" y="468" width="560" height="72" rx="8"/>
+<text class="boxh" x="594" y="490">patch 化 → patches [N_vit, 3, 14, 14]</text>
+<text class="boxt" x="594" y="506">N_vit = n_vit_h × n_vit_w · (x−0.5)/0.5 → bf16</text>
+<text class="boxt" x="594" y="522">无 CLS、无绝对位置 embedding</text>
+<path class="arrow" d="M860,296 L860,316"/>
+<path class="arrow" d="M860,372 L860,392"/>
+<path class="arrow" d="M860,448 L860,468"/>
+<rect class="merge" x="1200" y="240" width="560" height="150" rx="8"/>
+<text class="boxh" x="1214" y="262">ViT ×32（每张图单独 forward，图间不可见）</text>
+<text class="boxt" x="1214" y="278">PatchEmbed：Linear 588→1024 + bias（588=3×14×14）</text>
+<text class="boxt" x="1214" y="294">wqkv [3072,1024] 合一 → 16 头 × 64 维</text>
+<text class="boxt" x="1214" y="310">2D RoPE：h/w 各 16 个频率 → 32 维 cos/sin</text>
+<text class="boxt" x="1214" y="326">attn 无 causal mask（图内双向）· wo [1024,1024]</text>
+<text class="boxt" x="1214" y="342">MLP 1024→5632(gate/up)→1024 · final RMSNorm → [N_vit,1024]</text>
+<path class="arrow" d="M1140,504 L1170,504 L1170,315 L1200,315"/>
+<rect class="merge" x="1820" y="240" width="560" height="150" rx="8"/>
+<text class="boxh" x="1834" y="262">Aligner：3×3 下采样（9 patch → 1 token）</text>
+<text class="boxt" x="1834" y="278">view [1024,n_h,n_w] → pad 补零到 3 的倍数 → unfold</text>
+<text class="boxt" x="1834" y="294">→ [L, 9216]（L = n_llm_h × n_llm_w）</text>
+<text class="boxt" x="1834" y="310">w1 [5120,9216] → GELU → w2 [5120,5120]</text>
+<text class="boxt" x="1834" y="326">→ embeds [L, 5120]</text>
+<text class="boxt" x="1834" y="342">例：1024×768 → 74×55 patch → 25×19=475 行</text>
+<path class="arrow" d="M1760,315 L1820,315"/>
+<rect class="merge" x="2440" y="240" width="600" height="150" rx="8"/>
+<text class="boxh" x="2454" y="262">1 个占位 token → 图像 span（prepare_vl_inputs）</text>
+<text class="boxt" x="2454" y="278">[START] + ([IMAGE]×n_w + [NEWLINE])×n_h + [END]</text>
+<text class="boxt" x="2454" y="294">span_len = n_h(n_w+1)+2 · 例 1024×768：496</text>
+<text class="boxt" x="2454" y="310">span 内 id 全是 129264，角色只在 token_types 0/1/2/3（TEXT=−1）</text>
+<text class="boxt" x="2454" y="326">START/END/NEWLINE = 可学习 [5120]，不来自 ViT</text>
+<text class="boxt" x="2454" y="342">S = S_text − n_img + Σ span_len</text>
+<path class="arrow" d="M2380,315 L2440,315"/>
+<rect class="merge" x="3100" y="240" width="800" height="110" rx="8"/>
+<text class="boxh" x="3114" y="262">merge：embed 全序列查表 → h [B,S,5120]，span 行原地覆盖</text>
+<text class="boxt" x="3114" y="278">IMAGE 槽按行优先填 Aligner 行；START/END/NL 槽填可学习向量</text>
+<text class="boxt" x="3114" y="294">图像行先查过一次 129264 行再被覆盖（浪费一次 gather，可忽略）</text>
+<path class="arrow" d="M290,540 L290,600 L3070,600 L3070,305 L3100,305"/>
+<path class="arrow" d="M3040,270 L3100,270"/>
+<rect class="merge" x="3100" y="390" width="800" height="130" rx="8"/>
+<text class="boxh" x="3114" y="412">image_mask = token_types ≥ 0 · engram_mask = ~image_mask</text>
+<text class="boxt" x="3114" y="428">图像 token 全模型只有 3 处差别：</text>
+<text class="boxt" x="3114" y="444">① MoE 路由 bias → bias_vl（noaux_tc_for_vl），权重仍用原始分</text>
+<text class="boxt" x="3114" y="460">② Engram gate=0：图像位置 DEAD，n-gram 不跨图像边界</text>
+<text class="boxt" x="3114" y="476">③ Attention 无差别（双向性已在 ViT 内完成）</text>
+<path class="arrow" d="M3500,350 L3500,390"/>
+<rect class="merge" x="3100" y="560" width="800" height="150" rx="8"/>
+<text class="boxh" x="3114" y="582">mHC 展开：unsqueeze + repeat ×4</text>
+<text class="boxt" x="3114" y="598">H [B,S,4,5120] · 4 条残差副本，内容此刻相同</text>
+<text class="boxt" x="3114" y="614">pre_mix = one-hot（第一个子层的恒等混合）</text>
+<text class="boxt" x="3114" y="630">★ Engram 注入点：L1 / L14 的 Block 入口前（见下方 Engram 详图）</text>
+<text class="boxt" x="3114" y="646">★ L37/38/39 的 attn 子层输入（副本均值）存给 DSpark</text>
+<path class="arrow" d="M3500,520 L3500,560"/>
+<path class="rail" d="M3500,710 L3500,784 L660,784 L660,2755"/>
+<text class="tiny" x="1600" y="776">H [B,S,4,5120] · mHC 残差流（4 条）</text>
+<text class="tiny" x="646" y="1900" transform="rotate(-90 646 1900)" text-anchor="middle">H [B,S,4,5120] · mHC 残差流（4 条）</text>
+<text class="panel" x="60" y="1030">主干 · 前 20 层（0–19）：L0/1 纯滑窗；L2/8/14 发布 C/I/topk；L3–7/9–13/15–19 复用</text>
+<text class="panel" x="2680" y="972">后 20 层（20–39）：ratio=1 · L20 发布 C/I/Cand/topk · L24/28/32/36 轮流发布 topk</text>
+<line x1="2020" y1="230" x2="2020" y2="2960" stroke="#D9D2C3" stroke-width="1.2" stroke-dasharray="6 6"/>
+<rect class="layer" x="680" y="1060" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1087">L0</text>
+<text class="lbl2" x="692" y="1105">Block 0</text>
+<rect class="swa" x="738" y="1070" width="200" height="44" rx="6"/>
+<text class="chip" x="838.0" y="1089">SWA 128</text>
+<text class="chips" x="838.0" y="1104">ratio=0 · 无压缩 · θ=10000</text>
+<rect class="moe" x="946" y="1070" width="96" height="44" rx="6"/>
+<text class="chip" x="994.0" y="1097">MoE</text>
+<text class="ann" x="1148" y="1076" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1088" fill="#7A7367" font-size="7">ratio=0 · 无 C/I</text>
+<path class="arrow" d="M660,1092 L680,1092"/>
+<rect class="layer" x="680" y="1140" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1167">L1</text>
+<text class="lbl2" x="692" y="1185">Block 1</text>
+<rect class="swa" x="738" y="1150" width="200" height="44" rx="6"/>
+<text class="chip" x="838.0" y="1169">SWA 128</text>
+<text class="chips" x="838.0" y="1184">ratio=0 · 无压缩 · θ=10000</text>
+<rect class="moe" x="946" y="1150" width="96" height="44" rx="6"/>
+<text class="chip" x="994.0" y="1177">MoE</text>
+<text class="ann" x="1148" y="1156" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1168" fill="#7A7367" font-size="7">ratio=0 · 无 C/I</text>
+<path class="arrow" d="M660,1172 L680,1172"/>
+<rect class="engram" x="420" y="1140" width="220" height="64" rx="8"/>
+<text class="lbl" x="438" y="1166">Engram (layer 1)</text>
+<text class="tiny" x="438" y="1182">4 条副本各注入一次 · gate [B,S,4]</text>
+<text class="tiny" x="438" y="1196">形状不变 [B,S,4,5120]</text>
+<path class="arrowv" d="M640,1172 L656,1172"/>
+<circle cx="660" cy="1172" r="4" fill="#9B7BC4"/>
+<rect class="layer" x="680" y="1220" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1247">L2</text>
+<text class="lbl2" x="692" y="1265">Block 2</text>
+<rect class="swa" x="738" y="1230" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1257">SWA 128</text>
+<rect class="csaF" x="842" y="1230" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1249">CSA r=2</text>
+<text class="chips" x="914.0" y="1264">Full（发布）</text>
+<rect class="moe" x="994" y="1230" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1257">MoE</text>
+<text class="ann" x="1148" y="1236" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1248" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↑</text>
+<text class="ann" x="1148" y="1260" fill="#2A7F87" font-size="7">I ⌈S/2⌉×128 ↑</text>
+<text class="ann" x="1148" y="1272" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M660,1252 L680,1252"/>
+<rect class="group" x="668" y="1270" width="484" height="400" rx="8"/>
+<text class="grouplbl" x="680" y="1290">Layers 3–7 · CSA(r=2) Reuse ← L2（C/I/topk 全读 L2 发布）</text>
+<text class="tiny" x="1140" y="1290" text-anchor="end">×5</text>
+<rect class="layer" x="680" y="1330" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1357">L3</text>
+<rect class="swa" x="738" y="1340" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1367">SWA 128</text>
+<rect class="csaR" x="842" y="1340" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1359">CSA r=2</text>
+<text class="chips" x="914.0" y="1374">Reuse</text>
+<rect class="moe" x="994" y="1340" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1367">MoE</text>
+<text class="ann" x="1148" y="1346" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1358" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="1370" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,1362 L680,1362"/>
+<rect class="layer" x="680" y="1406" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1433">L4</text>
+<rect class="swa" x="738" y="1416" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1443">SWA 128</text>
+<rect class="csaR" x="842" y="1416" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1435">CSA r=2</text>
+<text class="chips" x="914.0" y="1450">Reuse</text>
+<rect class="moe" x="994" y="1416" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1443">MoE</text>
+<text class="ann" x="1148" y="1422" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1434" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="1446" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,1438 L680,1438"/>
+<rect class="layer" x="680" y="1482" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1509">L5</text>
+<rect class="swa" x="738" y="1492" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1519">SWA 128</text>
+<rect class="csaR" x="842" y="1492" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1511">CSA r=2</text>
+<text class="chips" x="914.0" y="1526">Reuse</text>
+<rect class="moe" x="994" y="1492" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1519">MoE</text>
+<text class="ann" x="1148" y="1498" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1510" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="1522" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,1514 L680,1514"/>
+<rect class="layer" x="680" y="1558" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1585">L6</text>
+<rect class="swa" x="738" y="1568" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1595">SWA 128</text>
+<rect class="csaR" x="842" y="1568" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1587">CSA r=2</text>
+<text class="chips" x="914.0" y="1602">Reuse</text>
+<rect class="moe" x="994" y="1568" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1595">MoE</text>
+<text class="ann" x="1148" y="1574" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1586" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="1598" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,1590 L680,1590"/>
+<rect class="layer" x="680" y="1634" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1661">L7</text>
+<rect class="swa" x="738" y="1644" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1671">SWA 128</text>
+<rect class="csaR" x="842" y="1644" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1663">CSA r=2</text>
+<text class="chips" x="914.0" y="1678">Reuse</text>
+<rect class="moe" x="994" y="1644" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1671">MoE</text>
+<text class="ann" x="1148" y="1650" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1662" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="1674" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,1666 L680,1666"/>
+<rect class="layer" x="680" y="1720" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1747">L8</text>
+<text class="lbl2" x="692" y="1765">Block 8</text>
+<rect class="swa" x="738" y="1730" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1757">SWA 128</text>
+<rect class="csaF" x="842" y="1730" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1749">CSA r=2</text>
+<text class="chips" x="914.0" y="1764">Full（发布）</text>
+<rect class="moe" x="994" y="1730" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1757">MoE</text>
+<text class="ann" x="1148" y="1736" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1748" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↑</text>
+<text class="ann" x="1148" y="1760" fill="#2A7F87" font-size="7">I ⌈S/2⌉×128 ↑</text>
+<text class="ann" x="1148" y="1772" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M660,1752 L680,1752"/>
+<rect class="group" x="668" y="1770" width="484" height="400" rx="8"/>
+<text class="grouplbl" x="680" y="1790">Layers 9–13 · CSA(r=2) Reuse ← L8</text>
+<text class="tiny" x="1140" y="1790" text-anchor="end">×5</text>
+<rect class="layer" x="680" y="1830" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1857">L9</text>
+<rect class="swa" x="738" y="1840" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1867">SWA 128</text>
+<rect class="csaR" x="842" y="1840" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1859">CSA r=2</text>
+<text class="chips" x="914.0" y="1874">Reuse</text>
+<rect class="moe" x="994" y="1840" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1867">MoE</text>
+<text class="ann" x="1148" y="1846" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1858" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="1870" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,1862 L680,1862"/>
+<rect class="layer" x="680" y="1906" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="1933">L10</text>
+<rect class="swa" x="738" y="1916" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="1943">SWA 128</text>
+<rect class="csaR" x="842" y="1916" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="1935">CSA r=2</text>
+<text class="chips" x="914.0" y="1950">Reuse</text>
+<rect class="moe" x="994" y="1916" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="1943">MoE</text>
+<text class="ann" x="1148" y="1922" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="1934" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="1946" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,1938 L680,1938"/>
+<rect class="layer" x="680" y="1982" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2009">L11</text>
+<rect class="swa" x="738" y="1992" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2019">SWA 128</text>
+<rect class="csaR" x="842" y="1992" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2011">CSA r=2</text>
+<text class="chips" x="914.0" y="2026">Reuse</text>
+<rect class="moe" x="994" y="1992" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2019">MoE</text>
+<text class="ann" x="1148" y="1998" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2010" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2022" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2014 L680,2014"/>
+<rect class="layer" x="680" y="2058" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2085">L12</text>
+<rect class="swa" x="738" y="2068" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2095">SWA 128</text>
+<rect class="csaR" x="842" y="2068" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2087">CSA r=2</text>
+<text class="chips" x="914.0" y="2102">Reuse</text>
+<rect class="moe" x="994" y="2068" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2095">MoE</text>
+<text class="ann" x="1148" y="2074" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2086" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2098" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2090 L680,2090"/>
+<rect class="layer" x="680" y="2134" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2161">L13</text>
+<rect class="swa" x="738" y="2144" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2171">SWA 128</text>
+<rect class="csaR" x="842" y="2144" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2163">CSA r=2</text>
+<text class="chips" x="914.0" y="2178">Reuse</text>
+<rect class="moe" x="994" y="2144" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2171">MoE</text>
+<text class="ann" x="1148" y="2150" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2162" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2174" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2166 L680,2166"/>
+<rect class="layer" x="680" y="2220" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2247">L14</text>
+<text class="lbl2" x="692" y="2265">Block 14</text>
+<rect class="swa" x="738" y="2230" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2257">SWA 128</text>
+<rect class="csaF" x="842" y="2230" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2249">CSA r=2</text>
+<text class="chips" x="914.0" y="2264">Full（发布）</text>
+<rect class="moe" x="994" y="2230" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2257">MoE</text>
+<text class="ann" x="1148" y="2236" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2248" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↑</text>
+<text class="ann" x="1148" y="2260" fill="#2A7F87" font-size="7">I ⌈S/2⌉×128 ↑</text>
+<text class="ann" x="1148" y="2272" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M660,2252 L680,2252"/>
+<rect class="engram" x="420" y="2220" width="220" height="64" rx="8"/>
+<text class="lbl" x="438" y="2246">Engram (layer 14)</text>
+<text class="tiny" x="438" y="2262">4 条副本各注入一次 · gate [B,S,4]</text>
+<text class="tiny" x="438" y="2276">形状不变 [B,S,4,5120]</text>
+<path class="arrowv" d="M640,2252 L656,2252"/>
+<circle cx="660" cy="2252" r="4" fill="#9B7BC4"/>
+<rect class="group" x="668" y="2270" width="484" height="400" rx="8"/>
+<text class="grouplbl" x="680" y="2290">Layers 15–19 · CSA(r=2) Reuse ← L14</text>
+<text class="tiny" x="1140" y="2290" text-anchor="end">×5</text>
+<rect class="layer" x="680" y="2330" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2357">L15</text>
+<rect class="swa" x="738" y="2340" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2367">SWA 128</text>
+<rect class="csaR" x="842" y="2340" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2359">CSA r=2</text>
+<text class="chips" x="914.0" y="2374">Reuse</text>
+<rect class="moe" x="994" y="2340" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2367">MoE</text>
+<text class="ann" x="1148" y="2346" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2358" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2370" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2362 L680,2362"/>
+<rect class="layer" x="680" y="2406" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2433">L16</text>
+<rect class="swa" x="738" y="2416" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2443">SWA 128</text>
+<rect class="csaR" x="842" y="2416" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2435">CSA r=2</text>
+<text class="chips" x="914.0" y="2450">Reuse</text>
+<rect class="moe" x="994" y="2416" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2443">MoE</text>
+<text class="ann" x="1148" y="2422" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2434" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2446" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2438 L680,2438"/>
+<rect class="layer" x="680" y="2482" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2509">L17</text>
+<rect class="swa" x="738" y="2492" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2519">SWA 128</text>
+<rect class="csaR" x="842" y="2492" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2511">CSA r=2</text>
+<text class="chips" x="914.0" y="2526">Reuse</text>
+<rect class="moe" x="994" y="2492" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2519">MoE</text>
+<text class="ann" x="1148" y="2498" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2510" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2522" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2514 L680,2514"/>
+<rect class="layer" x="680" y="2558" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2585">L18</text>
+<rect class="swa" x="738" y="2568" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2595">SWA 128</text>
+<rect class="csaR" x="842" y="2568" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2587">CSA r=2</text>
+<text class="chips" x="914.0" y="2602">Reuse</text>
+<rect class="moe" x="994" y="2568" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2595">MoE</text>
+<text class="ann" x="1148" y="2574" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2586" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2598" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2590 L680,2590"/>
+<rect class="layer" x="680" y="2634" width="460" height="64" rx="8"/>
+<text class="lbl" x="692" y="2661">L19</text>
+<rect class="swa" x="738" y="2644" width="96" height="44" rx="6"/>
+<text class="chip" x="786.0" y="2671">SWA 128</text>
+<rect class="csaR" x="842" y="2644" width="144" height="44" rx="6"/>
+<text class="chip" x="914.0" y="2663">CSA r=2</text>
+<text class="chips" x="914.0" y="2678">Reuse</text>
+<rect class="moe" x="994" y="2644" width="64" height="44" rx="6"/>
+<text class="chip" x="1026.0" y="2671">MoE</text>
+<text class="ann" x="1148" y="2650" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="1148" y="2662" fill="#2F5F9E" font-size="7">C ⌈S/2⌉×512 ↳</text>
+<text class="ann" x="1148" y="2674" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M660,2666 L680,2666"/>
+<path class="arrow" d="M910,2698 L910,2720"/>
+<rect class="h20" x="680" y="2720" width="460" height="70" rx="10"/>
+<text class="lbl" x="700" y="2750">H20 [B,S,4,5120]</text>
+<text class="tiny" x="700" y="2772">layer 19 输出 · 不是架构边界，mHC 流连续传入 L20</text>
+<rect class="cache" x="1300" y="1330" width="380" height="368" rx="10"/>
+<text class="cachebold" x="1320" y="1362">layer 2 发布（ratio=2）</text>
+<text class="cachetxt" x="1320" y="1390">C 压缩 KV [B,⌈S/2⌉,512] · fp4×16（e4m3）</text>
+<text class="cachetxt" x="1320" y="1414">I index k [B,⌈S/2⌉,128] · fp4×32（e8m0）</text>
+<text class="cachetxt" x="1320" y="1438">topk_idxs [B,S,≤512] int32</text>
+<text class="cachetxt" x="1320" y="1462">↓ 供 L3–7 复用（C/I/topk 全读这份）</text>
+<rect x="1310" y="1480" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="1502" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="1524" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="1546" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="1568" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="1590" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<text class="tiny" x="1320" y="1622">1 latent / 2 token · K=V（448+64）</text>
+<text class="tiny" x="1320" y="1644">存的是尾 64 旋转后的 latent</text>
+<text class="tiny" x="1320" y="1666">index k 由旋转前 latent 派生（wk+k_norm）</text>
+<rect class="cache" x="1300" y="1830" width="380" height="368" rx="10"/>
+<text class="cachebold" x="1320" y="1862">layer 8 发布（ratio=2）</text>
+<text class="cachetxt" x="1320" y="1890">C 压缩 KV [B,⌈S/2⌉,512] · fp4×16（e4m3）</text>
+<text class="cachetxt" x="1320" y="1914">I index k [B,⌈S/2⌉,128] · fp4×32（e8m0）</text>
+<text class="cachetxt" x="1320" y="1938">topk_idxs [B,S,≤512] int32</text>
+<text class="cachetxt" x="1320" y="1962">↓ 供 L9–13 复用（C/I/topk 全读这份）</text>
+<rect x="1310" y="1980" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2002" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2024" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2046" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2068" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2090" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<text class="tiny" x="1320" y="2122">1 latent / 2 token · K=V（448+64）</text>
+<text class="tiny" x="1320" y="2144">存的是尾 64 旋转后的 latent</text>
+<text class="tiny" x="1320" y="2166">index k 由旋转前 latent 派生（wk+k_norm）</text>
+<rect class="cache" x="1300" y="2330" width="380" height="368" rx="10"/>
+<text class="cachebold" x="1320" y="2362">layer 14 发布（ratio=2）</text>
+<text class="cachetxt" x="1320" y="2390">C 压缩 KV [B,⌈S/2⌉,512] · fp4×16（e4m3）</text>
+<text class="cachetxt" x="1320" y="2414">I index k [B,⌈S/2⌉,128] · fp4×32（e8m0）</text>
+<text class="cachetxt" x="1320" y="2438">topk_idxs [B,S,≤512] int32</text>
+<text class="cachetxt" x="1320" y="2462">↓ 供 L15–19 复用（C/I/topk 全读这份）</text>
+<rect x="1310" y="2480" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2502" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2524" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2546" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2568" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="1310" y="2590" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<text class="tiny" x="1320" y="2622">1 latent / 2 token · K=V（448+64）</text>
+<text class="tiny" x="1320" y="2644">存的是尾 64 旋转后的 latent</text>
+<text class="tiny" x="1320" y="2666">index k 由旋转前 latent 派生（wk+k_norm）</text>
+<path class="arrow" d="M1140,1284 L1240,1284 L1240,1360 L1300,1360"/>
+<text class="tiny" x="1248" y="1344">write</text>
+<path class="arrow" d="M1140,1784 L1240,1784 L1240,1860 L1300,1860"/>
+<text class="tiny" x="1248" y="1844">write</text>
+<path class="arrow" d="M1140,2284 L1240,2284 L1240,2360 L1300,2360"/>
+<text class="tiny" x="1248" y="2344">write</text>
+<path class="arrow" d="M1300,1336 L1146,1336"/>
+<text class="tiny" x="1290" y="1326" text-anchor="end">read ×5</text>
+<path class="arrow" d="M1300,1836 L1146,1836"/>
+<text class="tiny" x="1290" y="1826" text-anchor="end">read ×5</text>
+<path class="arrow" d="M1300,2336 L1146,2336"/>
+<text class="tiny" x="1290" y="2326" text-anchor="end">read ×5</text>
+<path class="arrowd" d="M1490,1698 L1490,1830"/>
+<text class="tiny" x="1500" y="1768">指针切换：shared_attn ← 最新发布</text>
+<path class="arrowd" d="M1490,2198 L1490,2330"/>
+<text class="tiny" x="1500" y="2268">指针切换：shared_attn ← 最新发布</text>
+<text class="tiny" x="1300" y="2780">4 个 kv_source（2/8/14/20）各有独立 cache；shared_attn.compress_kv / index_k / topk_idxs / candidates</text>
+<text class="tiny" x="1300" y="2800">指向最近发布的一份，复用层只读当前指针——不是同一段物理 cache 被反复覆盖。</text>
+<rect class="h20" x="2680" y="990" width="460" height="70" rx="10"/>
+<text class="lbl" x="2700" y="1020">H20 [B,S,4,5120]</text>
+<text class="tiny" x="2700" y="1042">来自 layer 19（左列桥接）</text>
+<path class="arrow" d="M2910,1060 L2910,1080"/>
+<path class="rail" d="M2680,1025 L2660,1025 L2660,2895 L2680,2895"/>
+<text class="tiny" x="2646" y="1900" transform="rotate(-90 2646 1900)" text-anchor="middle">H [B,S,4,5120] · mHC 残差流（4 条）</text>
+<rect class="layer" x="2680" y="1080" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1107">L20</text>
+<text class="lbl2" x="2692" y="1125">Block 20</text>
+<rect class="swa" x="2738" y="1090" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1117">SWA 128</text>
+<rect class="csaF" x="2842" y="1090" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1109">CSA r=1</text>
+<text class="chips" x="2926.0" y="1124">发布 KV+I+Cand+topk</text>
+<rect class="moe" x="3018" y="1090" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1117">MoE</text>
+<text class="ann" x="3148" y="1096" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1108" fill="#2F5F9E" font-size="7">C S×512 ↑</text>
+<text class="ann" x="3148" y="1120" fill="#2A7F87" font-size="7">I S×128 ↑</text>
+<text class="ann" x="3148" y="1132" fill="#A04B4B" font-size="7">Cand [S,2048] ↑</text>
+<text class="ann" x="3148" y="1144" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M2660,1112 L2680,1112"/>
+<rect class="group" x="2668" y="1130" width="484" height="256" rx="8"/>
+<text class="grouplbl" x="2680" y="1150">Layers 21–23 · Reuse KV/I/topk ← L20</text>
+<text class="tiny" x="3140" y="1150" text-anchor="end">×3</text>
+<rect class="layer" x="2680" y="1190" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1217">L21</text>
+<rect class="swa" x="2738" y="1200" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1227">SWA 128</text>
+<rect class="csaR" x="2842" y="1200" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1219">CSA r=1</text>
+<text class="chips" x="2926.0" y="1234">Reuse L20</text>
+<rect class="moe" x="3018" y="1200" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1227">MoE</text>
+<text class="ann" x="3148" y="1206" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1218" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1230" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,1222 L2680,1222"/>
+<rect class="layer" x="2680" y="1266" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1293">L22</text>
+<rect class="swa" x="2738" y="1276" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1303">SWA 128</text>
+<rect class="csaR" x="2842" y="1276" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1295">CSA r=1</text>
+<text class="chips" x="2926.0" y="1310">Reuse L20</text>
+<rect class="moe" x="3018" y="1276" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1303">MoE</text>
+<text class="ann" x="3148" y="1282" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1294" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1306" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,1298 L2680,1298"/>
+<rect class="layer" x="2680" y="1342" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1369">L23</text>
+<rect class="swa" x="2738" y="1352" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1379">SWA 128</text>
+<rect class="csaR" x="2842" y="1352" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1371">CSA r=1</text>
+<text class="chips" x="2926.0" y="1386">Reuse L20</text>
+<rect class="moe" x="3018" y="1352" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1379">MoE</text>
+<text class="ann" x="3148" y="1358" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1370" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1382" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,1374 L2680,1374"/>
+<rect class="layer" x="2680" y="1436" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1463">L24</text>
+<text class="lbl2" x="2692" y="1481">Block 24</text>
+<rect class="swa" x="2738" y="1446" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1473">SWA 128</text>
+<rect class="idxF" x="2842" y="1446" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1465">CSA r=1</text>
+<text class="chips" x="2926.0" y="1480">Index Full（发布 topk）</text>
+<rect class="moe" x="3018" y="1446" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1473">MoE</text>
+<text class="ann" x="3148" y="1452" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1464" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1476" fill="#2A7F87" font-size="7">I S×128 ↳</text>
+<text class="ann" x="3148" y="1488" fill="#A04B4B" font-size="7">Cand ↳</text>
+<text class="ann" x="3148" y="1500" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M2660,1468 L2680,1468"/>
+<rect class="group" x="2668" y="1486" width="484" height="256" rx="8"/>
+<text class="grouplbl" x="2680" y="1506">Layers 25–27 · Reuse topk ← L24 · KV/I/Cand ← L20</text>
+<text class="tiny" x="3140" y="1506" text-anchor="end">×3</text>
+<rect class="layer" x="2680" y="1546" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1573">L25</text>
+<rect class="swa" x="2738" y="1556" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1583">SWA 128</text>
+<rect class="csaR" x="2842" y="1556" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1575">CSA r=1</text>
+<text class="chips" x="2926.0" y="1590">Reuse L24</text>
+<rect class="moe" x="3018" y="1556" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1583">MoE</text>
+<text class="ann" x="3148" y="1562" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1574" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1586" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,1578 L2680,1578"/>
+<rect class="layer" x="2680" y="1622" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1649">L26</text>
+<rect class="swa" x="2738" y="1632" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1659">SWA 128</text>
+<rect class="csaR" x="2842" y="1632" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1651">CSA r=1</text>
+<text class="chips" x="2926.0" y="1666">Reuse L24</text>
+<rect class="moe" x="3018" y="1632" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1659">MoE</text>
+<text class="ann" x="3148" y="1638" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1650" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1662" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,1654 L2680,1654"/>
+<rect class="layer" x="2680" y="1698" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1725">L27</text>
+<rect class="swa" x="2738" y="1708" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1735">SWA 128</text>
+<rect class="csaR" x="2842" y="1708" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1727">CSA r=1</text>
+<text class="chips" x="2926.0" y="1742">Reuse L24</text>
+<rect class="moe" x="3018" y="1708" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1735">MoE</text>
+<text class="ann" x="3148" y="1714" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1726" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1738" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,1730 L2680,1730"/>
+<rect class="layer" x="2680" y="1792" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1819">L28</text>
+<text class="lbl2" x="2692" y="1837">Block 28</text>
+<rect class="swa" x="2738" y="1802" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1829">SWA 128</text>
+<rect class="idxF" x="2842" y="1802" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1821">CSA r=1</text>
+<text class="chips" x="2926.0" y="1836">Index Full（发布 topk）</text>
+<rect class="moe" x="3018" y="1802" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1829">MoE</text>
+<text class="ann" x="3148" y="1808" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1820" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1832" fill="#2A7F87" font-size="7">I S×128 ↳</text>
+<text class="ann" x="3148" y="1844" fill="#A04B4B" font-size="7">Cand ↳</text>
+<text class="ann" x="3148" y="1856" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M2660,1824 L2680,1824"/>
+<rect class="group" x="2668" y="1842" width="484" height="256" rx="8"/>
+<text class="grouplbl" x="2680" y="1862">Layers 29–31 · Reuse topk ← L28 · KV/I/Cand ← L20</text>
+<text class="tiny" x="3140" y="1862" text-anchor="end">×3</text>
+<rect class="layer" x="2680" y="1902" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="1929">L29</text>
+<rect class="swa" x="2738" y="1912" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="1939">SWA 128</text>
+<rect class="csaR" x="2842" y="1912" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="1931">CSA r=1</text>
+<text class="chips" x="2926.0" y="1946">Reuse L28</text>
+<rect class="moe" x="3018" y="1912" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="1939">MoE</text>
+<text class="ann" x="3148" y="1918" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="1930" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="1942" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,1934 L2680,1934"/>
+<rect class="layer" x="2680" y="1978" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2005">L30</text>
+<rect class="swa" x="2738" y="1988" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2015">SWA 128</text>
+<rect class="csaR" x="2842" y="1988" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2007">CSA r=1</text>
+<text class="chips" x="2926.0" y="2022">Reuse L28</text>
+<rect class="moe" x="3018" y="1988" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2015">MoE</text>
+<text class="ann" x="3148" y="1994" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2006" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2018" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2010 L2680,2010"/>
+<rect class="layer" x="2680" y="2054" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2081">L31</text>
+<rect class="swa" x="2738" y="2064" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2091">SWA 128</text>
+<rect class="csaR" x="2842" y="2064" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2083">CSA r=1</text>
+<text class="chips" x="2926.0" y="2098">Reuse L28</text>
+<rect class="moe" x="3018" y="2064" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2091">MoE</text>
+<text class="ann" x="3148" y="2070" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2082" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2094" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2086 L2680,2086"/>
+<rect class="layer" x="2680" y="2148" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2175">L32</text>
+<text class="lbl2" x="2692" y="2193">Block 32</text>
+<rect class="swa" x="2738" y="2158" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2185">SWA 128</text>
+<rect class="idxF" x="2842" y="2158" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2177">CSA r=1</text>
+<text class="chips" x="2926.0" y="2192">Index Full（发布 topk）</text>
+<rect class="moe" x="3018" y="2158" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2185">MoE</text>
+<text class="ann" x="3148" y="2164" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2176" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2188" fill="#2A7F87" font-size="7">I S×128 ↳</text>
+<text class="ann" x="3148" y="2200" fill="#A04B4B" font-size="7">Cand ↳</text>
+<text class="ann" x="3148" y="2212" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M2660,2180 L2680,2180"/>
+<rect class="group" x="2668" y="2198" width="484" height="256" rx="8"/>
+<text class="grouplbl" x="2680" y="2218">Layers 33–35 · Reuse topk ← L32 · KV/I/Cand ← L20</text>
+<text class="tiny" x="3140" y="2218" text-anchor="end">×3</text>
+<rect class="layer" x="2680" y="2258" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2285">L33</text>
+<rect class="swa" x="2738" y="2268" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2295">SWA 128</text>
+<rect class="csaR" x="2842" y="2268" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2287">CSA r=1</text>
+<text class="chips" x="2926.0" y="2302">Reuse L32</text>
+<rect class="moe" x="3018" y="2268" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2295">MoE</text>
+<text class="ann" x="3148" y="2274" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2286" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2298" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2290 L2680,2290"/>
+<rect class="layer" x="2680" y="2334" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2361">L34</text>
+<rect class="swa" x="2738" y="2344" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2371">SWA 128</text>
+<rect class="csaR" x="2842" y="2344" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2363">CSA r=1</text>
+<text class="chips" x="2926.0" y="2378">Reuse L32</text>
+<rect class="moe" x="3018" y="2344" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2371">MoE</text>
+<text class="ann" x="3148" y="2350" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2362" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2374" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2366 L2680,2366"/>
+<rect class="layer" x="2680" y="2410" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2437">L35</text>
+<rect class="swa" x="2738" y="2420" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2447">SWA 128</text>
+<rect class="csaR" x="2842" y="2420" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2439">CSA r=1</text>
+<text class="chips" x="2926.0" y="2454">Reuse L32</text>
+<rect class="moe" x="3018" y="2420" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2447">MoE</text>
+<text class="ann" x="3148" y="2426" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2438" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2450" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2442 L2680,2442"/>
+<rect class="layer" x="2680" y="2504" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2531">L36</text>
+<text class="lbl2" x="2692" y="2549">Block 36</text>
+<rect class="swa" x="2738" y="2514" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2541">SWA 128</text>
+<rect class="idxF" x="2842" y="2514" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2533">CSA r=1</text>
+<text class="chips" x="2926.0" y="2548">Index Full（发布 topk）</text>
+<rect class="moe" x="3018" y="2514" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2541">MoE</text>
+<text class="ann" x="3148" y="2520" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2532" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2544" fill="#2A7F87" font-size="7">I S×128 ↳</text>
+<text class="ann" x="3148" y="2556" fill="#A04B4B" font-size="7">Cand ↳</text>
+<text class="ann" x="3148" y="2568" fill="#8A6A2F" font-size="7">topk ↑</text>
+<path class="arrow" d="M2660,2536 L2680,2536"/>
+<rect class="group" x="2668" y="2554" width="484" height="256" rx="8"/>
+<text class="grouplbl" x="2680" y="2574">Layers 37–39 · Reuse topk ← L36 · attn 输入存给 DSpark</text>
+<text class="tiny" x="3140" y="2574" text-anchor="end">×3</text>
+<rect class="layer" x="2680" y="2614" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2641">L37</text>
+<rect class="swa" x="2738" y="2624" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2651">SWA 128</text>
+<rect class="csaR" x="2842" y="2624" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2643">CSA r=1</text>
+<text class="chips" x="2926.0" y="2658">Reuse L36</text>
+<rect class="moe" x="3018" y="2624" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2651">MoE</text>
+<text class="ann" x="3148" y="2630" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2642" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2654" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2646 L2680,2646"/>
+<rect class="layer" x="2680" y="2690" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2717">L38</text>
+<rect class="swa" x="2738" y="2700" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2727">SWA 128</text>
+<rect class="csaR" x="2842" y="2700" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2719">CSA r=1</text>
+<text class="chips" x="2926.0" y="2734">Reuse L36</text>
+<rect class="moe" x="3018" y="2700" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2727">MoE</text>
+<text class="ann" x="3148" y="2706" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2718" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2730" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2722 L2680,2722"/>
+<rect class="layer" x="2680" y="2766" width="460" height="64" rx="8"/>
+<text class="lbl" x="2692" y="2793">L39</text>
+<rect class="swa" x="2738" y="2776" width="96" height="44" rx="6"/>
+<text class="chip" x="2786.0" y="2803">SWA 128</text>
+<rect class="csaR" x="2842" y="2776" width="168" height="44" rx="6"/>
+<text class="chip" x="2926.0" y="2795">CSA r=1</text>
+<text class="chips" x="2926.0" y="2810">Reuse L36</text>
+<rect class="moe" x="3018" y="2776" width="64" height="44" rx="6"/>
+<text class="chip" x="3050.0" y="2803">MoE</text>
+<text class="ann" x="3148" y="2782" fill="#3E7A3E" font-size="7">W 128×512</text>
+<text class="ann" x="3148" y="2794" fill="#2F5F9E" font-size="7">C S×512 ↳</text>
+<text class="ann" x="3148" y="2806" fill="#8A6A2F" font-size="7">topk ↳</text>
+<path class="arrow" d="M2660,2798 L2680,2798"/>
+<path class="arrow" d="M2910,2830 L2910,2860"/>
+<rect class="h20" x="2680" y="2860" width="460" height="70" rx="10"/>
+<text class="lbl" x="2700" y="2890">H40 [B,S,4,5120]</text>
+<text class="tiny" x="2700" y="2912">layer 39 输出 → hc_pre 收敛 → final norm / head（见输出段）</text>
+<path class="arrowd" d="M1140,2755 L1960,2755 L1960,1025 L2680,1025"/>
+<text class="tiny" x="1560" y="2740">H20 [B,S,4,5120]</text>
+<rect class="cache" x="3300" y="1160" width="380" height="1700" rx="10"/>
+<text class="cachebold" x="3320" y="1192">layer 20 发布（ratio=1）</text>
+<text class="cachetxt" x="3320" y="1220">C 压缩 KV [B,S,512] · fp4×16</text>
+<text class="cachetxt" x="3320" y="1244">I index k [B,S,128] · fp4×32</text>
+<text class="cachetxt" x="3320" y="1268">Cand candidates bool [B,S,2048]</text>
+<text class="cachetxt" x="3320" y="1292">（2048 块 × 8 压缩位置/块）</text>
+<text class="cachetxt" x="3320" y="1316">topk_idxs [B,S,≤512]：L20/24/28/32/36 轮流发布</text>
+<text class="cachetxt" x="3320" y="1340">↓ L21–39 复用：C/I/Cand 读 L20；topk 读最近发布</text>
+<rect x="3310" y="1370" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="3310" y="1392" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="3310" y="1414" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="3310" y="1436" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="3310" y="1458" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<rect x="3310" y="1480" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+<text class="tiny" x="3320" y="1540">1 latent / token · K=V（448+64）</text>
+<text class="tiny" x="3320" y="1562">ratio=1：压缩退化为逐 token 另存一份全量（无 wgate）</text>
+<rect x="3310" y="1590" width="320" height="14" rx="4" fill="#D9F0F2" stroke="#A8D4D8" stroke-width="1"/>
+<rect x="3310" y="1612" width="320" height="14" rx="4" fill="#D9F0F2" stroke="#A8D4D8" stroke-width="1"/>
+<rect x="3310" y="1634" width="320" height="14" rx="4" fill="#D9F0F2" stroke="#A8D4D8" stroke-width="1"/>
+<rect x="3310" y="1656" width="320" height="14" rx="4" fill="#D9F0F2" stroke="#A8D4D8" stroke-width="1"/>
+<rect x="3310" y="1678" width="320" height="14" rx="4" fill="#D9F0F2" stroke="#A8D4D8" stroke-width="1"/>
+<rect x="3310" y="1700" width="320" height="14" rx="4" fill="#D9F0F2" stroke="#A8D4D8" stroke-width="1"/>
+<text class="tiny" x="3320" y="1760">candidates：每 query 一行 2048 块的 bool mask</text>
+<text class="tiny" x="3320" y="1782">最新未满块强制入选（保住最近上下文）</text>
+<text class="tiny" x="3320" y="1830">index k 只由 L20 算（owns_k：wk+k_norm）；</text>
+<text class="tiny" x="3320" y="1852">L24/28/32/36 不重算 k，只重算自己的 top-512</text>
+<text class="tiny" x="3320" y="2820">L24/28/32/36 只发布 topk_idxs；C/I/Cand 仍读 L20 的。</text>
+<path class="arrow" d="M3140,1144 L3240,1144 L3240,1200 L3300,1200"/>
+<text class="tiny" x="3248" y="1160">write</text>
+<path class="arrow" d="M3300,1196 L3144,1196"/>
+<text class="tiny" x="3290" y="1188" text-anchor="end">read</text>
+<path class="arrow" d="M3300,1442 L3144,1442"/>
+<text class="tiny" x="3290" y="1434" text-anchor="end">read</text>
+<path class="arrow" d="M3300,1552 L3144,1552"/>
+<text class="tiny" x="3290" y="1544" text-anchor="end">read</text>
+<path class="arrow" d="M3300,1798 L3144,1798"/>
+<text class="tiny" x="3290" y="1790" text-anchor="end">read</text>
+<path class="arrow" d="M3300,1908 L3144,1908"/>
+<text class="tiny" x="3290" y="1900" text-anchor="end">read</text>
+<path class="arrow" d="M3300,2154 L3144,2154"/>
+<text class="tiny" x="3290" y="2146" text-anchor="end">read</text>
+<path class="arrow" d="M3300,2264 L3144,2264"/>
+<text class="tiny" x="3290" y="2256" text-anchor="end">read</text>
+<path class="arrow" d="M3300,2510 L3144,2510"/>
+<text class="tiny" x="3290" y="2502" text-anchor="end">read</text>
+<path class="arrow" d="M3300,2620 L3144,2620"/>
+<text class="tiny" x="3290" y="2612" text-anchor="end">read</text>
+<rect class="bandbg" x="50" y="2980" width="3900" height="580" rx="10"/>
+<text class="bandtitle" x="64" y="3006">单层内部 · ① 注意力子层（hyper-connections + latent attention · 每层同构）</text>
+<rect class="merge" x="60" y="3030" width="480" height="110" rx="8"/>
+<text class="boxh" x="74" y="3052">输入 H [B,S,4,5120]</text>
+<text class="boxt" x="74" y="3068">上一层 FFN 输出的 H''（4 条残差流）</text>
+<rect class="merge" x="580" y="3030" width="640" height="110" rx="8"/>
+<text class="boxh" x="594" y="3052">hc_mixes(H)</text>
+<text class="boxt" x="594" y="3068">flatten [B,S,20480] → RMS（整流一个统计量）→ hc_attn_fn [24,20480]</text>
+<text class="boxt" x="594" y="3084">一次投影出 24 个系数：pre[4] · post[4] · comb[4×4]</text>
+<text class="boxt" x="594" y="3100">comb 经 Sinkhorn ×20 → 双随机（行和=列和=1，守恒混合）</text>
+<rect class="merge" x="1260" y="3030" width="560" height="110" rx="8"/>
+<text class="boxh" x="1274" y="3052">hc_pre → x [B,S,5120]</text>
+<text class="boxt" x="1274" y="3068">x = Σ_i pre_i · H_i（4 份收成 1 份）</text>
+<text class="boxt" x="1274" y="3084">pre 用上一层 FFN 传来的 ffn_pre（系数错位，不自己混自己）</text>
+<rect class="merge" x="1860" y="3030" width="420" height="110" rx="8"/>
+<text class="boxh" x="1874" y="3052">attn_norm RMS γ[5120]</text>
+<text class="boxt" x="1874" y="3068">→ a [B,S,5120]</text>
+<rect class="csaF" x="2320" y="3030" width="740" height="150" rx="8"/>
+<text class="boxh" x="2334" y="3052">Q 路径（低秩 + 宽头）</text>
+<text class="boxt" x="2334" y="3068">wq_a [1280,5120] → qr [B,S,1280]</text>
+<text class="boxt" x="2334" y="3084">★ indexer 借道 qr（不另算 q_a）· q_norm RMS γ[1280]</text>
+<text class="boxt" x="2334" y="3100">wq_b [32768,1280] → q [B,S,64,512]</text>
+<text class="boxt" x="2334" y="3116">尾 64 维 RoPE（YaRN：65K×16 → 1M）</text>
+<rect class="csaF" x="3100" y="3030" width="800" height="150" rx="8"/>
+<text class="boxh" x="3114" y="3052">KV 路径（一条 512 维 latent，K=V）</text>
+<text class="boxt" x="3114" y="3068">wkv [512,5120] → kv_norm RMS γ[512]</text>
+<text class="boxt" x="3114" y="3084">latent [B,S,512] = 448 NoPE + 64 RoPE</text>
+<text class="boxt" x="3114" y="3100">尾 64 维 RoPE → fp8（×128 组）→ 写本层 W ring [B,128,512]</text>
+<text class="boxt" x="3114" y="3116">没有 kv_b_proj：cache 存什么就用什么（彻底 absorbed MLA）</text>
+<path class="arrow" d="M540,3085 L580,3085"/>
+<path class="arrow" d="M1220,3085 L1260,3085"/>
+<path class="arrow" d="M1820,3085 L1860,3085"/>
+<path class="arrow" d="M2280,3085 L2320,3085"/>
+<path class="arrow" d="M3060,3085 L3100,3085"/>
+<rect class="merge" x="60" y="3220" width="2220" height="150" rx="8"/>
+<text class="boxh" x="74" y="3242">每 query 的可见索引（拼接 topk_idxs）</text>
+<text class="boxt" x="74" y="3258">topk_idxs = [窗口索引（每 query 最近 ≤128 个，ring 顺序）∥ 压缩索引（indexer top-512）]</text>
+<text class="boxt" x="74" y="3274">压缩索引 + offset=128 才指向拼接后 kv=[W∥C] 的正确位置；不可达位置 = −1</text>
+<text class="boxt" x="74" y="3290">prefill：本 chunk 的 KV 直接当窗口；decode：每步写 1 槽、读整环（get_window_topk_idxs）</text>
+<text class="boxt" x="74" y="3306">L0/1 ratio=0：只有窗口项，无压缩项</text>
+<rect class="csaF" x="2320" y="3220" width="740" height="150" rx="8"/>
+<text class="boxh" x="2334" y="3242">仅 kv_source 层 2/8/14/20 追加</text>
+<text class="boxt" x="2334" y="3258">Compressor：wkv / wgate 各 [512,5120]（fp32）</text>
+<text class="boxt" x="2334" y="3274">每 r 个 token 一组 → 组内 softmax(wgate) 加权 wkv → 池化</text>
+<text class="boxt" x="2334" y="3290">latent [B,⌈S/r⌉,512]（无 RoPE）· RMSNorm</text>
+<text class="boxt" x="2334" y="3306">尾 64 RoPE（位置=j·r）→ fp4×16 → 写 C</text>
+<text class="boxt" x="2334" y="3322">indexer k：wk [128,5120]+k_norm γ[128] → [B,⌈S/r⌉,128] → fp4×32 → 写 I</text>
+<rect class="idxF" x="3100" y="3220" width="800" height="150" rx="8"/>
+<text class="boxh" x="3114" y="3242">Indexer → topk_idxs（8 个索引源层算，其余复用）</text>
+<text class="boxt" x="3114" y="3258">index_source = 2/8/14/20/24/28/32/36（详见下方选择详图）</text>
+<text class="boxt" x="3114" y="3274">q_idx 借道 qr：wq_b(idx) [4096,1280] → [B,S,32,128] · fp4</text>
+<text class="boxt" x="3114" y="3290">输出 topk_idxs [B,S,≤512] int32（+窗口 offset 128）</text>
+<text class="boxt" x="3114" y="3306">其余 32 层直接读最近一次发布的 topk_idxs</text>
+<path class="arrow" d="M3060,3295 L3100,3295"/>
+<path class="arrow" d="M3500,3180 L3500,3220"/>
+<path class="arrow" d="M3500,3370 L3500,3392 L1030,3392 L1030,3410"/>
+<rect class="csaF" x="60" y="3410" width="1980" height="120" rx="8"/>
+<text class="boxh" x="74" y="3432">sparse_attn（64 头并行，一条拼接 KV）</text>
+<text class="boxt" x="74" y="3448">kv = [W 128 ∥ C ≤S] → [B, 128+T, 512] · 每 query 可见 ≤128+512 = 640 位置</text>
+<text class="boxt" x="74" y="3464">s_h = q_h·kvᵀ/√512 + attn_sink[h]（64 个可学习标量）· softmax 只在 topk_idxs 指向的位置上算</text>
+<text class="boxt" x="74" y="3480">O_h = softmax·kv → 每头 [B,S,512] · 逆 RoPE（尾 64 维，共轭旋转，恢复无位置状态）</text>
+<rect class="csaF" x="2080" y="3410" width="1060" height="120" rx="8"/>
+<text class="boxh" x="2094" y="3432">输出投影（分组块对角 LoRA）</text>
+<text class="boxt" x="2094" y="3448">o [B,S,64,512] → view [B,S,8,4096] → fp8 量化</text>
+<text class="boxt" x="2094" y="3464">wo_a 块对角（einsum）8×[1024,4096] → [B,S,8,1024]（每组只看自己的 8 头）</text>
+<text class="boxt" x="2094" y="3480">flatten [B,S,8192] → wo_b [5120,8192] → A [B,S,5120]</text>
+<rect class="merge" x="3180" y="3410" width="720" height="120" rx="8"/>
+<text class="boxh" x="3194" y="3432">hc_post → H' [B,S,4,5120]</text>
+<text class="boxt" x="3194" y="3448">H' = post·A + comb·H（post/comb 本子层自用）</text>
+<text class="boxt" x="3194" y="3464">本子层算出的 attn_pre 交给 FFN 的 hc_pre</text>
+<path class="arrow" d="M2040,3470 L2080,3470"/>
+<path class="arrow" d="M3140,3470 L3180,3470"/>
+<rect class="bandbg" x="50" y="3580" width="3900" height="390" rx="10"/>
+<text class="bandtitle" x="64" y="3606">单层内部 · ② FFN 子层（MoE：384 选 6 + 1 共享 · fp4 专家）</text>
+<rect class="merge" x="60" y="3630" width="480" height="110" rx="8"/>
+<text class="boxh" x="74" y="3652">输入 H' [B,S,4,5120]</text>
+<text class="boxt" x="74" y="3668">本层注意力输出的 4 条残差流</text>
+<rect class="merge" x="580" y="3630" width="640" height="110" rx="8"/>
+<text class="boxh" x="594" y="3652">hc_mixes(H')</text>
+<text class="boxt" x="594" y="3668">hc_ffn_fn [24,20480] · 同样一次投影出 24 系数</text>
+<text class="boxt" x="594" y="3684">→ ffn_pre / ffn_post / ffn_comb（comb 双随机）</text>
+<rect class="merge" x="1260" y="3630" width="560" height="110" rx="8"/>
+<text class="boxh" x="1274" y="3652">hc_pre → x [B,S,5120]</text>
+<text class="boxt" x="1274" y="3668">pre = 本层 Attention 算出的 attn_pre（错位）</text>
+<rect class="merge" x="1860" y="3630" width="420" height="110" rx="8"/>
+<text class="boxh" x="1874" y="3652">ffn_norm RMS γ[5120]</text>
+<text class="boxt" x="1874" y="3668">→ b [B,S,5120]</text>
+<rect class="moe" x="2320" y="3630" width="740" height="170" rx="8"/>
+<text class="boxh" x="2334" y="3652">Gate 路由（sqrtsoftplus · noaux_tc）</text>
+<text class="boxt" x="2334" y="3668">Wg [384,5120] → scores = √softplus(b·Wgᵀ / T=1) [N,384]</text>
+<text class="boxt" x="2334" y="3684">图像 token：bias → bias_vl（bias 只管选谁）</text>
+<text class="boxt" x="2334" y="3700">top6(scores+bias) → idx [N,6]</text>
+<text class="boxt" x="2334" y="3716">weights = norm6(scores[idx]) × 1.5（权重用原始分）</text>
+<text class="boxt" x="2334" y="3732">DSpark 草稿层是 128 选 3（不在主干 40 层内）</text>
+<rect class="moe" x="3100" y="3630" width="800" height="170" rx="8"/>
+<text class="boxh" x="3114" y="3652">专家计算（fp4 e2m1 · scale e8m0×32）</text>
+<text class="boxt" x="3114" y="3668">y = Σ_{e∈top6} Expert_e(b)·w_e + shared(b)</text>
+<text class="boxt" x="3114" y="3684">每专家：w1/w3 [2304,5120]（fp4）→ up clamp ±10 / gate clamp ≤10</text>
+<text class="boxt" x="3114" y="3700">silu(gate)·up → w2 [5120,2304]</text>
+<text class="boxt" x="3114" y="3716">shared 专家同结构 bf16，全 token 必走</text>
+<text class="boxt" x="3114" y="3732">EP：专家切到各卡，token 走 all2all（示例实现 all_reduce）</text>
+<path class="arrow" d="M540,3685 L580,3685"/>
+<path class="arrow" d="M1220,3685 L1260,3685"/>
+<path class="arrow" d="M1820,3685 L1860,3685"/>
+<path class="arrow" d="M2280,3685 L2320,3685"/>
+<path class="arrow" d="M3060,3705 L3100,3705"/>
+<rect class="merge" x="60" y="3840" width="1400" height="110" rx="8"/>
+<text class="boxh" x="74" y="3862">hc_post → H'' [B,S,4,5120]</text>
+<text class="boxt" x="74" y="3878">H'' = ffn_post·M + ffn_comb·H'</text>
+<text class="boxt" x="74" y="3894">★ 本层 ffn_pre 随 H'' 传给下一层 Attention 的 hc_pre（错位链条贯穿 40 层）</text>
+<rect class="merge" x="1500" y="3840" width="2380" height="110" rx="8"/>
+<text class="boxh" x="1514" y="3862">激活账（每 token ≈16.1B）</text>
+<text class="boxt" x="1514" y="3878">注意力 126.6M×40 + hc 系数 1.0M×40 + MoE 路由 247.7M×40 + Engram wkv 157.3M×2 + 索引器/压缩器 ≈0.07B + head 0.66B</text>
+<text class="boxt" x="1514" y="3894">专家 557B（fp4，≈280GB）是存量不进激活 · 总参 763.2B · 权重 510GB · SwiGLU clamp=10 防 fp4/fp8 溢出</text>
+<path class="arrow" d="M3500,3800 L3500,3822 L760,3822 L760,3840"/>
+<rect class="bandbg" x="50" y="4010" width="1900" height="440" rx="10"/>
+<text class="bandtitle" x="64" y="4036">Engram 选择（n-gram 查表记忆 · 仅 L1 / L14 · Block 入口前）</text>
+<rect class="engram" x="60" y="4050" width="440" height="150" rx="8"/>
+<text class="boxh" x="74" y="4072">① 压缩词表</text>
+<text class="boxt" x="74" y="4088">129280 token → NFKC+小写+去音调+空白折叠</text>
+<text class="boxt" x="74" y="4104">→ 99092 个压缩 id（'The'/'the'/'THE' 同 id）</text>
+<text class="boxt" x="74" y="4120">图像位置标 DEAD：n-gram 不跨图像边界</text>
+<text class="boxt" x="74" y="4136">decode 时 n-gram 状态沿 cache 跨步滚动</text>
+<rect class="engram" x="540" y="4050" width="460" height="150" rx="8"/>
+<text class="boxh" x="554" y="4072">② n-gram 哈希</text>
+<text class="boxt" x="554" y="4088">每位置取 [t−3,t−2,t−1,t] 做 4-gram</text>
+<text class="boxt" x="554" y="4104">rolling XOR 乘法哈希 → 2/3/4-gram 各一列</text>
+<text class="boxt" x="554" y="4120">每 (层, gram 长度) 独立素数桶（16M 桶空间，RNG 种子按层区分）</text>
+<text class="boxt" x="554" y="4136">取 3 个 gram 长度 × 8 头 = 24 列 hash ids [B,S,24]</text>
+<rect class="engram" x="1040" y="4050" width="440" height="150" rx="8"/>
+<text class="boxh" x="1054" y="4072">③ 查表</text>
+<text class="boxt" x="1054" y="4088">L1 表 384,006,168 行 / L14 表 384,016,682 行</text>
+<text class="boxt" x="1054" y="4104">× 256 维 fp8（e4m3 + scale×32，查行时反量化）</text>
+<text class="boxt" x="1054" y="4120">→ [B,S,24,256] · 两表合计 ≈197B 参数</text>
+<text class="boxt" x="1054" y="4136">查找 O(1)，不进激活 FLOPs</text>
+<rect class="engram" x="1520" y="4050" width="420" height="150" rx="8"/>
+<text class="boxh" x="1534" y="4072">④ wkv 投影</text>
+<text class="boxt" x="1534" y="4088">flatten 24×256 = 6144</text>
+<text class="boxt" x="1534" y="4104">wkv [25600,6144]（157.3M）</text>
+<text class="boxt" x="1534" y="4120">→ key [B,S,4,5120] + value [B,S,5120]</text>
+<text class="boxt" x="1534" y="4136">（D×(hc+1) = 5120×5）</text>
+<rect class="engram" x="60" y="4230" width="900" height="170" rx="8"/>
+<text class="boxh" x="74" y="4252">⑤ 门控（按 (token, 副本) 逐对归一化，不合副本维）</text>
+<text class="boxt" x="74" y="4268">rstd = rsqrt(mean(h²)+ε) · rsqrt(mean(k²)+ε)</text>
+<text class="boxt" x="74" y="4284">dot = ⟨h, q_weight⊙k_weight·k⟩ · rstd / √5120 → [B,S,4]</text>
+<text class="boxt" x="74" y="4300">gate = sigmoid( sign(dot) · √|dot| )   [B,S,4]</text>
+<text class="boxt" x="74" y="4316">engram_mask=False 的位置 gate=0（图像 span）</text>
+<rect class="engram" x="1000" y="4230" width="940" height="170" rx="8"/>
+<text class="boxh" x="1014" y="4252">⑥ 写回残差流</text>
+<text class="boxt" x="1014" y="4268">H ← H + gate · value（每条副本用自己的 key 算门）</text>
+<text class="boxt" x="1014" y="4284">形状不变 [B,S,4,5120]；发生在层循环内、Block 之前</text>
+<text class="boxt" x="1014" y="4300">之后该 Block 的 hc_mixes 才开始分化 4 条副本</text>
+<text class="boxt" x="1014" y="4316">直觉：常见 n-gram 搭配直接查表注入，不靠注意力/专家去泛化</text>
+<path class="arrow" d="M500,4125 L540,4125"/>
+<path class="arrow" d="M1000,4125 L1040,4125"/>
+<path class="arrow" d="M1480,4125 L1520,4125"/>
+<path class="arrow" d="M1730,4200 L1730,4215 L510,4215 L510,4230"/>
+<path class="arrow" d="M960,4315 L1000,4315"/>
+<rect class="bandbg" x="2050" y="4010" width="1890" height="440" rx="10"/>
+<text class="bandtitle" x="2064" y="4036">Indexer 两级 top-k 选择（8 个索引源层算 · 其余 32 层复用）</text>
+<rect class="idxF" x="2060" y="4050" width="560" height="150" rx="8"/>
+<text class="boxh" x="2074" y="4072">输入（借道）</text>
+<text class="boxt" x="2074" y="4088">qr [B,S,1280]（Attention 的 q_lora 输出）</text>
+<text class="boxt" x="2074" y="4104">wq_b(idx) [4096,1280] → q_idx [B,S,32,128]</text>
+<text class="boxt" x="2074" y="4120">尾 64 维 RoPE（同层 freqs）→ fp4×32</text>
+<text class="boxt" x="2074" y="4136">k ← I cache [B,⌈S/r⌉,128]（仅 owns_k 的 2/8/14/20 用 wk [128,5120]+k_norm 算）</text>
+<rect class="idxF" x="2660" y="4050" width="600" height="150" rx="8"/>
+<text class="boxh" x="2674" y="4072">打分（32 头加权投票）</text>
+<text class="boxt" x="2674" y="4088">score = Σ_h wp(x)·ReLU(q_h·k / √128)</text>
+<text class="boxt" x="2674" y="4104">wp = weights_proj [32,5120] × (128^−0.5 · 32^−0.5)</text>
+<text class="boxt" x="2674" y="4120">→ index_score [B,S,T]（T=当前压缩位置数）</text>
+<text class="boxt" x="2674" y="4136">因果：query 没过块尾的位置 → −inf（打分阶段处理）</text>
+<rect class="idxF" x="3300" y="4050" width="640" height="150" rx="8"/>
+<text class="boxh" x="3314" y="4072">一级候选（仅 L20）</text>
+<text class="boxt" x="3314" y="4088">pad 到 8 位置/块 → 每块取 amax</text>
+<text class="boxt" x="3314" y="4104">最新未满块强制 +inf（保住最近上下文）</text>
+<text class="boxt" x="3314" y="4120">top 2048 块 → repeat ×8 → candidates bool [B,S,T]</text>
+<text class="boxt" x="3314" y="4136">块外位置对 L24/28/32/36 不可见</text>
+<rect class="idxF" x="2060" y="4230" width="900" height="170" rx="8"/>
+<text class="boxh" x="2074" y="4252">二级 top-k（L24/28/32/36）</text>
+<text class="boxt" x="2074" y="4268">candidates 外 → −inf → top512</text>
+<text class="boxt" x="2074" y="4284">按位置排序；不可达 → −1</text>
+<text class="boxt" x="2074" y="4300">+ 窗口 offset 128 → 指向拼接 kv=[W∥C]</text>
+<text class="boxt" x="2074" y="4316">→ topk_idxs [B,S,≤512] int32 发布</text>
+<rect class="idxF" x="3000" y="4230" width="940" height="170" rx="8"/>
+<text class="boxh" x="3014" y="4252">复用与约束</text>
+<text class="boxt" x="3014" y="4268">L2/8/14/20：自己的 top-512 在全部可达位置里选（不受候选约束）</text>
+<text class="boxt" x="3014" y="4284">L20 额外发布 candidates 给 L24/28/32/36 用</text>
+<text class="boxt" x="3014" y="4300">L21–23/25–27/29–31/33–35/37–39：直接读最近发布的 topk_idxs</text>
+<text class="boxt" x="3014" y="4316">每 query 可见 = 窗口 128 + 压缩 ≤512 = ≤640 位置</text>
+<path class="arrow" d="M2620,4125 L2660,4125"/>
+<path class="arrow" d="M3260,4125 L3300,4125"/>
+<path class="arrow" d="M2960,4200 L2960,4230"/>
+<path class="arrow" d="M3400,4200 L3400,4215 L2500,4215 L2500,4230"/>
+<path class="arrow" d="M2960,4315 L3000,4315"/>
+<rect class="bandbg" x="50" y="4490" width="1900" height="340" rx="10"/>
+<text class="bandtitle" x="64" y="4516">输出与采样</text>
+<rect class="h20" x="60" y="4530" width="640" height="140" rx="8"/>
+<text class="boxh" x="74" y="4552">H_final [B,S,4,5120]</text>
+<text class="boxt" x="74" y="4568">hc_pre 收成 1 份（用最后一个 FFN 的 ffn_pre）</text>
+<text class="boxt" x="74" y="4584">→ final RMSNorm γ[5120] → h [B,S,5120]</text>
+<text class="boxt" x="74" y="4600">取每条序列最后 1 个 token → [B,5120]</text>
+<rect class="h20" x="740" y="4530" width="560" height="140" rx="8"/>
+<text class="boxh" x="754" y="4552">head [129280, 5120] fp32</text>
+<text class="boxt" x="754" y="4568">与 embed 是两份独立权重（不 tie）</text>
+<text class="boxt" x="754" y="4584">词表并行：每卡算 129280/ws 列 → all_gather</text>
+<rect class="h20" x="1340" y="4530" width="600" height="140" rx="8"/>
+<text class="boxh" x="1354" y="4552">logits [B,129280] fp32 → next token</text>
+<text class="boxt" x="1354" y="4568">T=0：argmax</text>
+<text class="boxt" x="1354" y="4584">T&gt;0：Gumbel-max argmax( p / Exp(1) )</text>
+<text class="boxt" x="1354" y="4600">等价按概率抽样，无 GPU-CPU 同步</text>
+<path class="arrow" d="M700,4600 L740,4600"/>
+<path class="arrow" d="M1300,4600 L1340,4600"/>
+<rect class="bandbg" x="2050" y="4490" width="1890" height="340" rx="10"/>
+<text class="bandtitle" x="2064" y="4516">DSpark 投机解码旁路（3 层草稿 × 5 token/步）</text>
+<rect class="merge" x="2060" y="4530" width="900" height="140" rx="8"/>
+<text class="boxh" x="2074" y="4552">主干侧（forward 时顺路）</text>
+<text class="boxt" x="2074" y="4568">路过 L37/38/39 存 attn 子层输入：h.mean(副本维)</text>
+<text class="boxt" x="2074" y="4584">main_hidden [B,S,3×5120] → main_proj → main_norm → main_x</text>
+<rect class="merge" x="3000" y="4530" width="940" height="140" rx="8"/>
+<text class="boxh" x="3014" y="4552">草稿侧（decode 时 forward_spec）</text>
+<text class="boxt" x="3014" y="4568">输入 [真 token, noise×4]（5 槽）→ mtp.0/1/2 embed</text>
+<text class="boxt" x="3014" y="4584">3×DSparkBlock：MoE 128 选 3；attn 额外对主干 main_kv 做注意力</text>
+<text class="boxt" x="3014" y="4600">logits[i] += markov_head(已草拟 token)（rank 256 词表往返偏置）</text>
+<rect class="merge" x="2060" y="4700" width="1880" height="110" rx="8"/>
+<text class="boxh" x="2074" y="4722">逐槽采样 5 个草稿 token → 验证</text>
+<text class="boxt" x="2074" y="4738">confidence_head([hidden ∥ markov_embed [B,5,256]]) → 每槽一个置信分</text>
+<text class="boxt" x="2074" y="4754">主干一次 forward 并行验证 5 个草稿 token；noise_token_id=128799</text>
+<path class="arrow" d="M2960,4600 L3000,4600"/>
+<path class="arrow" d="M3000,4670 L3000,4700"/>
+<text class="h2" x="60" y="4900">Cache 明细（B=batch；S=prefill chunk 长；形状 / 精度 / 发布者 / 复用者）</text>
+<text class="tableh" x="80" y="4935">缓存</text>
+<text class="tableh" x="480" y="4935">形状 / 尺寸</text>
+<text class="tableh" x="980" y="4935">精度 / 量化</text>
+<text class="tableh" x="1300" y="4935">谁写（发布）</text>
+<text class="tableh" x="1760" y="4935">谁读（复用）</text>
+<text class="tableh" x="2260" y="4935">存的是什么</text>
+<line x1="60" y1="4950" x2="3940" y2="4950" stroke="#C9B27A" stroke-width="1"/>
+<rect x="80" y="4951" width="18" height="18" rx="3" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/>
+<text class="tablec" x="105" y="4962">W 窗口 KV（每层私有）</text>
+<text class="tablec" x="480" y="4962">[B,128,512] / 层</text>
+<text class="tablec" x="980" y="4962">fp8 ×128 组</text>
+<text class="tablec" x="1300" y="4962">每层自己</text>
+<text class="tablec" x="1760" y="4962">每层自己</text>
+<text class="tablec" x="2260" y="4962">1 个 512 维 latent / token（448 NoPE+64 RoPE）；K=V；ring buffer，固定 128 槽不随 S 增长</text>
+<line x1="60" y1="4975" x2="3940" y2="4975" stroke="#D9D2C3" stroke-width="1"/>
+<rect x="80" y="4986" width="18" height="18" rx="3" fill="#D8E8FA" stroke="#7FA8D9" stroke-width="1"/>
+<text class="tablec" x="105" y="4997">C 压缩 KV（ratio=2）</text>
+<text class="tablec" x="480" y="4997">[B,⌈S/2⌉,512]</text>
+<text class="tablec" x="980" y="4997">fp4 ×16 组（e4m3）</text>
+<text class="tablec" x="1300" y="4997">L2 / L8 / L14</text>
+<text class="tablec" x="1760" y="4997">L3–7 / 9–13 / 15–19</text>
+<text class="tablec" x="2260" y="4997">1 latent 代表 2 个 token；K=V；存的是尾 64 旋转后的 latent</text>
+<line x1="60" y1="5010" x2="3940" y2="5010" stroke="#D9D2C3" stroke-width="1"/>
+<rect x="80" y="5021" width="18" height="18" rx="3" fill="#D8E8FA" stroke="#7FA8D9" stroke-width="1"/>
+<text class="tablec" x="105" y="5032">C 压缩 KV（ratio=1）</text>
+<text class="tablec" x="480" y="5032">[B,S,512]</text>
+<text class="tablec" x="980" y="5032">fp4 ×16 组（e4m3）</text>
+<text class="tablec" x="1300" y="5032">L20</text>
+<text class="tablec" x="1760" y="5032">L21–39</text>
+<text class="tablec" x="2260" y="5032">1 latent / token；K=V；无 wgate，逐 token 另存全量</text>
+<line x1="60" y1="5045" x2="3940" y2="5045" stroke="#D9D2C3" stroke-width="1"/>
+<rect x="80" y="5056" width="18" height="18" rx="3" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/>
+<text class="tablec" x="105" y="5067">I index key cache</text>
+<text class="tablec" x="480" y="5067">[B,⌈S/r⌉,128]</text>
+<text class="tablec" x="980" y="5067">fp4 ×32 组（e8m0）</text>
+<text class="tablec" x="1300" y="5067">L2/8/14/20（owns_k）</text>
+<text class="tablec" x="1760" y="5067">8 个索引源层</text>
+<text class="tablec" x="2260" y="5067">wk(k_norm(latent))，尾 64 用压缩频率旋转；只给 indexer 打分，不进 attention</text>
+<line x1="60" y1="5080" x2="3940" y2="5080" stroke="#D9D2C3" stroke-width="1"/>
+<rect x="80" y="5091" width="18" height="18" rx="3" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/>
+<text class="tablec" x="105" y="5102">topk_idxs</text>
+<text class="tablec" x="480" y="5102">[B,S,≤512] int32</text>
+<text class="tablec" x="980" y="5102">—</text>
+<text class="tablec" x="1300" y="5102">2/8/14/20/24/28/32/36</text>
+<text class="tablec" x="1760" y="5102">其余 32 层</text>
+<text class="tablec" x="2260" y="5102">压缩位置索引 + 窗口 offset 128；不可达 = −1；不是 KV</text>
+<line x1="60" y1="5115" x2="3940" y2="5115" stroke="#D9D2C3" stroke-width="1"/>
+<rect x="80" y="5126" width="18" height="18" rx="3" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/>
+<text class="tablec" x="105" y="5137">candidates</text>
+<text class="tablec" x="480" y="5137">[B,S,2048] bool</text>
+<text class="tablec" x="980" y="5137">—</text>
+<text class="tablec" x="1300" y="5137">L20</text>
+<text class="tablec" x="1760" y="5137">L24/28/32/36</text>
+<text class="tablec" x="2260" y="5137">一级候选块 mask（块=8 压缩位置，最新未满块强制入选）</text>
+<line x1="60" y1="5150" x2="3940" y2="5150" stroke="#D9D2C3" stroke-width="1"/>
+<rect x="80" y="5161" width="18" height="18" rx="3" fill="#E4D8F5" stroke="#9B7BC4" stroke-width="1"/>
+<text class="tablec" x="105" y="5172">Engram 表 ×2</text>
+<text class="tablec" x="480" y="5172">[384,006,168 / 384,016,682, 256]</text>
+<text class="tablec" x="980" y="5172">fp8 e4m3 ×32 组</text>
+<text class="tablec" x="1300" y="5172">预训练静态</text>
+<text class="tablec" x="1760" y="5172">L1 / L14 查表</text>
+<text class="tablec" x="2260" y="5172">n-gram 哈希行，合计 ≈197B 参数；查表不是 KV</text>
+<line x1="60" y1="5185" x2="3940" y2="5185" stroke="#D9D2C3" stroke-width="1"/>
+<rect x="80" y="5196" width="18" height="18" rx="3" fill="#F0EAD8" stroke="#B9A26B" stroke-width="1"/>
+<text class="tablec" x="105" y="5207">DSpark main_hidden</text>
+<text class="tablec" x="480" y="5207">[B,S,3,5120]</text>
+<text class="tablec" x="980" y="5207">bf16</text>
+<text class="tablec" x="1300" y="5207">L37/38/39</text>
+<text class="tablec" x="1760" y="5207">草稿层 mtp.0/1/2</text>
+<text class="tablec" x="2260" y="5207">attn 子层输入（hc 4 副本均值）</text>
+<text class="tablec2" x="60" y="5266">KV cache 显存账（32K 上下文）：窗口 2.6M + 压缩 KV 42M + 索引 k 10.5M ≈ 55M 数 ≈ V3（1.15G）的 1/20；1M 上下文 ≈1.6G 数（fp8 ≈1.6GB/请求）。</text>
+<text class="tablec2" x="60" y="5288">压缩位置不是单独的 K/V：同一个 512 维 latent 同时当 K 和 V；窗口 KV 同样 K=V——存什么就用什么，没有 kv_b_proj。</text>
+<text class="tablec2" x="60" y="5310">共享指针：每个 kv_source 有独立 cache；shared_attn.compress_kv / index_k / topk_idxs / candidates 指向最近发布的一份，复用层只读当前指针。</text>
+<text class="tablec2" x="60" y="5332">每 query 可见 = 窗口 128 + 压缩 ≤512 = ≤640 位置；因果在 indexer 打分阶段处理（不可达 −inf）。</text>
+<text class="h2" x="60" y="5376">层时刻表（40 层主干）</text>
+<text class="tableh" x="80" y="5411">层段</text>
+<text class="tableh" x="480" y="5411">ratio</text>
+<text class="tableh" x="640" y="5411">Engram</text>
+<text class="tableh" x="900" y="5411">注意力</text>
+<text class="tableh" x="1900" y="5411">MoE</text>
+<text class="tableh" x="2260" y="5411">cache 动作</text>
+<line x1="60" y1="5421" x2="3940" y2="5421" stroke="#C9B27A" stroke-width="1"/>
+<text class="tablec" x="80" y="5438">L0–1</text>
+<text class="tablec" x="480" y="5438">0</text>
+<text class="tablec" x="640" y="5438">L1 注入</text>
+<text class="tablec" x="900" y="5438">纯滑窗 128（θ=10000，无 YaRN，无压缩项）</text>
+<text class="tablec" x="1900" y="5438">384 选 6+1</text>
+<text class="tablec" x="2260" y="5438">只写 W；不读不写 C/I/topk</text>
+<line x1="60" y1="5451" x2="3940" y2="5451" stroke="#D9D2C3" stroke-width="1"/>
+<text class="tablec" x="80" y="5473">L2–19</text>
+<text class="tablec" x="480" y="5473">2</text>
+<text class="tablec" x="640" y="5473">L14 注入</text>
+<text class="tablec" x="900" y="5473">滑窗 + 压缩 top512（整层 θ=160000+YaRN）</text>
+<text class="tablec" x="1900" y="5473">384 选 6+1</text>
+<text class="tablec" x="2260" y="5473">L2/8/14 写 C/I/topk；L3–7/9–13/15–19 读最新发布</text>
+<line x1="60" y1="5486" x2="3940" y2="5486" stroke="#D9D2C3" stroke-width="1"/>
+<text class="tablec" x="80" y="5508">L20</text>
+<text class="tablec" x="480" y="5508">1</text>
+<text class="tablec" x="640" y="5508">—</text>
+<text class="tablec" x="900" y="5508">滑窗 + 压缩 top512</text>
+<text class="tablec" x="1900" y="5508">384 选 6+1</text>
+<text class="tablec" x="2260" y="5508">写 C/I/candidates/topk；此后 C/I/Cand 固定读 L20</text>
+<line x1="60" y1="5521" x2="3940" y2="5521" stroke="#D9D2C3" stroke-width="1"/>
+<text class="tablec" x="80" y="5543">L24/28/32/36</text>
+<text class="tablec" x="480" y="5543">1</text>
+<text class="tablec" x="640" y="5543">—</text>
+<text class="tablec" x="900" y="5543">滑窗 + 压缩 top512（候选块内）</text>
+<text class="tablec" x="1900" y="5543">384 选 6+1</text>
+<text class="tablec" x="2260" y="5543">写 topk；读 C/I/Cand ← L20</text>
+<line x1="60" y1="5556" x2="3940" y2="5556" stroke="#D9D2C3" stroke-width="1"/>
+<text class="tablec" x="80" y="5578">L21–23/25–27/29–31/33–35/37–39（15 层）</text>
+<text class="tablec" x="480" y="5578">1</text>
+<text class="tablec" x="640" y="5578">—</text>
+<text class="tablec" x="900" y="5578">滑窗 + 压缩 top512</text>
+<text class="tablec" x="1900" y="5578">384 选 6+1</text>
+<text class="tablec" x="2260" y="5578">全部只读：C/I ← 当前 kv_source；topk ← 最近 index_source</text>
+<text class="tablec2" x="60" y="5633">合计 2+18+1+4+15 = 40 层；MTP/DSpark 草稿层（编号 40–42，ratio=0，128 选 3）不在主干内，主干过 L37/38/39 时为它存 attn 输入。</text>
+</svg>

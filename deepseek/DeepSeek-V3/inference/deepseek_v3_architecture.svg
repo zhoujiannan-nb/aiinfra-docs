@@ -1,0 +1,312 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1320" viewBox="0 0 1900 1320">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4A90E2"/>
+    </marker>
+    <g id="oplus">
+      <circle r="13" fill="#fff" stroke="#333" stroke-width="2"/>
+      <line x1="-7" y1="0" x2="7" y2="0" stroke="#333" stroke-width="2"/>
+      <line x1="0" y1="-7" x2="0" y2="7" stroke="#333" stroke-width="2"/>
+    </g>
+    <g id="otimes">
+      <circle r="11" fill="#fff" stroke="#333" stroke-width="1.8"/>
+      <line x1="-6" y1="-6" x2="6" y2="6" stroke="#333" stroke-width="1.8"/>
+      <line x1="-6" y1="6" x2="6" y2="-6" stroke="#333" stroke-width="1.8"/>
+    </g>
+    <g id="db">
+      <rect x="-24" y="-14" width="48" height="28" fill="#FFF1CC" stroke="#B8860B" stroke-width="1.5"/>
+      <ellipse cx="0" cy="14" rx="24" ry="7" fill="#FFF1CC" stroke="#B8860B" stroke-width="1.5"/>
+      <ellipse cx="0" cy="-14" rx="24" ry="7" fill="#FFF6E0" stroke="#B8860B" stroke-width="1.5"/>
+    </g>
+  </defs>
+
+  <style>
+    .panel{fill:#F7FAFF;stroke:#4A90E2;stroke-width:2;stroke-dasharray:9 6;}
+    .block{fill:#FFF3D6;stroke:#333;stroke-width:2;}
+    .shared{fill:#D9EAD3;stroke:#333;stroke-width:2;}
+    .routed{fill:#DCE8F7;stroke:#333;stroke-width:2;}
+    .router{fill:#FFE9B8;stroke:#333;stroke-width:2;}
+    .txt{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#1a1a1a;font-size:15px;}
+    .txt-b{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#1a1a1a;font-size:17px;font-weight:700;}
+    .title{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#111;font-size:24px;font-weight:700;}
+    .sub{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#444;font-size:13px;}
+    .dim{font-family:Consolas,'Courier New',monospace;fill:#666;font-size:13px;}
+    .arrow{stroke:#333;stroke-width:2;fill:none;marker-end:url(#arrow);}
+    .arrow-b{stroke:#4A90E2;stroke-width:2;fill:none;stroke-dasharray:7 5;marker-end:url(#arrowBlue);}
+    .bus{stroke:#333;stroke-width:2;fill:none;}
+    .bypass{stroke:#777;stroke-width:2;fill:none;marker-end:url(#arrow);}
+  </style>
+
+  <rect width="1900" height="1320" fill="#ffffff"/>
+
+  <!-- 左：Transformer Block -->
+  <text class="title" x="255" y="55" text-anchor="middle">Transformer Block × L（L = 61）</text>
+  <rect class="panel" x="40" y="80" width="430" height="1120" rx="14"/>
+  <text class="sub" x="255" y="108" text-anchor="middle">pre-norm 残差结构，每层两个子层</text>
+
+  <text class="dim" x="255" y="1162" text-anchor="middle">h_{l,0} [N, 7168]</text>
+  <line class="arrow" x1="255" y1="1150" x2="255" y2="1112"/>
+
+  <rect class="block" x="135" y="1060" width="240" height="50" rx="10"/>
+  <text class="txt" x="255" y="1091" text-anchor="middle">RMSNorm（attn_norm）</text>
+  <line class="arrow" x1="255" y1="1060" x2="255" y2="1007"/>
+
+  <rect class="block" x="115" y="920" width="280" height="85" rx="10"/>
+  <text class="txt-b" x="255" y="955" text-anchor="middle">Attention（MLA）</text>
+  <text class="sub" x="255" y="980" text-anchor="middle">128 头 × 192 维 / 头</text>
+  <line class="arrow" x1="255" y1="920" x2="255" y2="876"/>
+
+  <use href="#oplus" x="255" y="860"/>
+  <text class="dim" x="275" y="835" text-anchor="start">h_{l,1} [N, 7168]</text>
+  <line class="arrow" x1="255" y1="847" x2="255" y2="797"/>
+
+  <rect class="block" x="135" y="745" width="240" height="50" rx="10"/>
+  <text class="txt" x="255" y="776" text-anchor="middle">RMSNorm（ffn_norm）</text>
+  <line class="arrow" x1="255" y1="745" x2="255" y2="697"/>
+
+  <rect class="block" x="95" y="590" width="320" height="105" rx="10"/>
+  <text class="txt-b" x="255" y="625" text-anchor="middle">Feed-Forward Network</text>
+  <text class="sub" x="255" y="652" text-anchor="middle">l &lt; 3：Dense MLP（18432）</text>
+  <text class="sub" x="255" y="674" text-anchor="middle">l ≥ 3：MoE（见右上）</text>
+  <line class="arrow" x1="255" y1="590" x2="255" y2="545"/>
+
+  <use href="#oplus" x="255" y="530"/>
+  <line class="arrow" x1="255" y1="517" x2="255" y2="472"/>
+  <text class="dim" x="255" y="462" text-anchor="middle">h_{l,2} [N, 7168]（→ 下一层）</text>
+
+  <path class="bypass" d="M255,1125 L80,1125 L80,860 L240,860"/>
+  <path class="bypass" d="M255,820 L80,820 L80,530 L240,530"/>
+  <text class="sub" x="255" y="1184" text-anchor="middle" font-size="11" fill="#777">⊕ = 残差相加</text>
+
+  <path class="arrow-b" d="M418,642 L505,600"/>
+  <path class="arrow-b" d="M398,962 L505,962"/>
+
+  <!-- 右上：DeepSeekMoE -->
+  <text class="title" x="1185" y="55" text-anchor="middle">DeepSeekMoE（l = 3 … 60，共 58 层）</text>
+  <rect class="panel" x="510" y="80" width="1350" height="540" rx="14"/>
+  <text class="sub" x="530" y="110" text-anchor="start">路由专家共 256 个，每 token 激活 8 个 + 1 个共享专家</text>
+
+  <text class="dim" x="1185" y="601" text-anchor="middle">b [N, 7168]（ffn_norm 输出）</text>
+  <line class="arrow" x1="1185" y1="588" x2="1185" y2="557"/>
+
+  <rect class="router" x="1060" y="500" width="250" height="55" rx="10"/>
+  <text class="txt-b" x="1185" y="524" text-anchor="middle">Router（Gate）</text>
+  <text class="dim" x="1185" y="545" text-anchor="middle">Wg [256, 7168] → [N, 256]</text>
+
+  <text class="sub" x="1330" y="505" text-anchor="start">sigmoid + bias（仅 671B）</text>
+  <text class="sub" x="1330" y="526" text-anchor="start">8 组 × 32 → top-4 组</text>
+  <text class="sub" x="1330" y="547" text-anchor="start">全局 top-8 → idx [N, 8]</text>
+  <text class="sub" x="1330" y="568" text-anchor="start">权重归一化后 × 2.5</text>
+
+  <line class="bus" x1="1185" y1="500" x2="1185" y2="455"/>
+  <line class="bus" x1="605" y1="455" x2="1615" y2="455"/>
+
+  <line class="arrow" x1="705" y1="455" x2="705" y2="402"/>
+  <line class="arrow" x1="835" y1="455" x2="835" y2="402"/>
+  <line class="arrow" x1="965" y1="455" x2="965" y2="402"/>
+  <line class="arrow" x1="1095" y1="455" x2="1095" y2="402"/>
+  <line class="arrow" x1="1225" y1="455" x2="1225" y2="402"/>
+  <line class="arrow" x1="1355" y1="455" x2="1355" y2="402"/>
+  <line class="arrow" x1="1485" y1="455" x2="1485" y2="402"/>
+  <line class="arrow" x1="1615" y1="455" x2="1615" y2="402"/>
+
+  <rect class="routed" x="660" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="705" y="368" text-anchor="middle">专家 1</text>
+  <text class="dim" x="705" y="388" text-anchor="middle">SwiGLU</text>
+  <rect class="routed" x="790" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="835" y="368" text-anchor="middle">专家 2</text>
+  <text class="dim" x="835" y="388" text-anchor="middle">SwiGLU</text>
+  <rect class="routed" x="920" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="965" y="368" text-anchor="middle">专家 3</text>
+  <text class="dim" x="965" y="388" text-anchor="middle">SwiGLU</text>
+  <rect class="routed" x="1050" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="1095" y="368" text-anchor="middle">专家 4</text>
+  <text class="dim" x="1095" y="388" text-anchor="middle">SwiGLU</text>
+  <rect class="routed" x="1180" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="1225" y="368" text-anchor="middle">专家 5</text>
+  <text class="dim" x="1225" y="388" text-anchor="middle">SwiGLU</text>
+  <rect class="routed" x="1310" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="1355" y="368" text-anchor="middle">专家 6</text>
+  <text class="dim" x="1355" y="388" text-anchor="middle">SwiGLU</text>
+  <rect class="routed" x="1440" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="1485" y="368" text-anchor="middle">专家 7</text>
+  <text class="dim" x="1485" y="388" text-anchor="middle">SwiGLU</text>
+  <rect class="routed" x="1570" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="1615" y="368" text-anchor="middle">专家 8</text>
+  <text class="dim" x="1615" y="388" text-anchor="middle">SwiGLU</text>
+
+  <use href="#otimes" x="705" y="315"/>
+  <use href="#otimes" x="835" y="315"/>
+  <use href="#otimes" x="965" y="315"/>
+  <use href="#otimes" x="1095" y="315"/>
+  <use href="#otimes" x="1225" y="315"/>
+  <use href="#otimes" x="1355" y="315"/>
+  <use href="#otimes" x="1485" y="315"/>
+  <use href="#otimes" x="1615" y="315"/>
+
+  <line class="arrow" x1="705" y1="340" x2="705" y2="327"/>
+  <line class="arrow" x1="835" y1="340" x2="835" y2="327"/>
+  <line class="arrow" x1="965" y1="340" x2="965" y2="327"/>
+  <line class="arrow" x1="1095" y1="340" x2="1095" y2="327"/>
+  <line class="arrow" x1="1225" y1="340" x2="1225" y2="327"/>
+  <line class="arrow" x1="1355" y1="340" x2="1355" y2="327"/>
+  <line class="arrow" x1="1485" y1="340" x2="1485" y2="327"/>
+  <line class="arrow" x1="1615" y1="340" x2="1615" y2="327"/>
+
+  <line class="arrow" x1="705" y1="304" x2="705" y2="260"/>
+  <line class="arrow" x1="835" y1="304" x2="835" y2="260"/>
+  <line class="arrow" x1="965" y1="304" x2="965" y2="260"/>
+  <line class="arrow" x1="1095" y1="304" x2="1095" y2="260"/>
+  <line class="arrow" x1="1225" y1="304" x2="1225" y2="260"/>
+  <line class="arrow" x1="1355" y1="304" x2="1355" y2="260"/>
+  <line class="arrow" x1="1485" y1="304" x2="1485" y2="260"/>
+  <line class="arrow" x1="1615" y1="304" x2="1615" y2="260"/>
+
+  <line class="bus" x1="605" y1="260" x2="1615" y2="260"/>
+  <line class="arrow" x1="1185" y1="260" x2="1185" y2="224"/>
+  <use href="#oplus" x="1185" y="210"/>
+  <line class="arrow" x1="1185" y1="197" x2="1185" y2="172"/>
+  <text class="txt-b" x="1185" y="158" text-anchor="middle">M = y + z [N, 7168]</text>
+  <text class="sub" x="1185" y="138" text-anchor="middle">y：路由专家加权和　z：共享专家输出</text>
+
+  <rect class="shared" x="560" y="340" width="90" height="60" rx="8"/>
+  <text class="txt" x="605" y="366" text-anchor="middle">共享专家</text>
+  <text class="dim" x="605" y="387" text-anchor="middle">×1（2048）</text>
+  <path class="arrow" d="M1185,575 L605,575 L605,402"/>
+  <line class="arrow" x1="605" y1="340" x2="605" y2="262"/>
+
+
+  <!-- 右下：MLA（naive K/V 构建） -->
+  <text class="title" x="1185" y="650" text-anchor="middle">Multi-Head Latent Attention（MLA）：K/V 构建（naive 展开）</text>
+  <rect class="panel" x="510" y="660" width="1350" height="630" rx="14"/>
+  <text class="sub" x="530" y="680" text-anchor="start" fill="#C62828">absorb 默认：只缓存 c_kv' [B,T,512] + k_pe' [B,T,64]</text>
+  <text class="sub" x="530" y="697" text-anchor="start" fill="#C62828">不物化 32768；T = 已缓存 token 数 + 本次 N</text>
+
+  <rect class="block" x="860" y="686" width="600" height="96" rx="10"/>
+  <text class="txt-b" x="1160" y="711" text-anchor="middle">Multi-Head Attention（128 头）</text>
+  <text class="sub" x="1160" y="735" text-anchor="middle">scores = Q · Kᵀ × scale + mask</text>
+  <text class="sub" x="1160" y="757" text-anchor="middle">A = softmax(scores)</text>
+  <text class="sub" x="1160" y="778" text-anchor="middle">O = A · V → concat 128 → W_O → [N,7168]</text>
+  <line class="arrow" x1="1160" y1="686" x2="1160" y2="680"/>
+  <text class="dim" x="1160" y="674" text-anchor="middle">u_t [N,7168]</text>
+
+  <text class="dim" x="1185" y="1266" text-anchor="middle">a [N,7168]（attn_norm 输出）</text>
+  <line class="arrow" x1="1185" y1="1252" x2="1185" y2="1215"/>
+  <line class="bus" x1="800" y1="1210" x2="1475" y2="1210"/>
+  <line class="arrow" x1="800" y1="1210" x2="800" y2="1197"/>
+  <line class="arrow" x1="1475" y1="1210" x2="1475" y2="1197"/>
+
+  <rect class="block" x="690" y="1145" width="220" height="50" rx="8"/>
+  <text class="txt" x="800" y="1168" text-anchor="middle">W_Q^A</text>
+  <text class="dim" x="800" y="1187" text-anchor="middle">[1536,7168]</text>
+  <line class="arrow" x1="800" y1="1145" x2="800" y2="1117"/>
+  <text class="dim" x="912" y="1136" text-anchor="start">q_lat [N,1536]</text>
+
+  <rect class="block" x="690" y="1070" width="220" height="45" rx="8"/>
+  <text class="txt" x="800" y="1098" text-anchor="middle">RMSNorm 1536</text>
+  <line class="arrow" x1="800" y1="1070" x2="800" y2="1042"/>
+
+  <rect class="block" x="665" y="990" width="270" height="50" rx="8"/>
+  <text class="txt" x="800" y="1013" text-anchor="middle">W_Q^B</text>
+  <text class="dim" x="800" y="1032" text-anchor="middle">[24576,1536]</text>
+  <line class="arrow" x1="800" y1="990" x2="800" y2="952"/>
+  <text class="dim" x="912" y="982" text-anchor="start">q [N,24576]</text>
+
+  <rect class="block" x="700" y="915" width="200" height="35" rx="8"/>
+  <text class="sub" x="800" y="931" text-anchor="middle">view(128,192)</text>
+  <text class="sub" x="800" y="945" text-anchor="middle">split([128,64])</text>
+  <line class="bus" x1="800" y1="915" x2="800" y2="905"/>
+  <line class="bus" x1="705" y1="905" x2="890" y2="905"/>
+  <line class="arrow" x1="705" y1="905" x2="705" y2="882"/>
+  <line class="arrow" x1="890" y1="905" x2="890" y2="882"/>
+
+  <rect class="block" x="625" y="830" width="160" height="50" rx="8"/>
+  <text class="txt" x="705" y="853" text-anchor="middle">q_nope</text>
+  <text class="dim" x="705" y="872" text-anchor="middle">[N,128,128]</text>
+  <rect class="block" x="820" y="830" width="140" height="50" rx="8"/>
+  <text class="txt" x="890" y="853" text-anchor="middle">q_pe</text>
+  <text class="dim" x="890" y="872" text-anchor="middle">[N,128,64]</text>
+  <path class="arrow" d="M705,830 L705,800 L880,800 L880,780"/>
+  <line class="arrow" x1="960" y1="855" x2="968" y2="855"/>
+  <rect class="block" x="970" y="840" width="100" height="40" rx="8"/>
+  <text class="txt" x="1020" y="866" text-anchor="middle">RoPE</text>
+  <line class="arrow" x1="1020" y1="840" x2="1020" y2="780"/>
+  <text class="dim" x="1030" y="812" text-anchor="start">q_pe' [N,128,64]</text>
+
+  <!-- KV 分支：wkv_a → 512 / 64 -->
+  <g transform="translate(15,0)">
+  <rect class="block" x="1350" y="1145" width="220" height="50" rx="8"/>
+  <text class="txt" x="1460" y="1168" text-anchor="middle">W_KV^A</text>
+  <text class="dim" x="1460" y="1187" text-anchor="middle">[576,7168]</text>
+  <line class="arrow" x1="1460" y1="1145" x2="1460" y2="1117"/>
+
+  <rect class="block" x="1350" y="1080" width="220" height="35" rx="8"/>
+  <text class="sub" x="1460" y="1097" text-anchor="middle">split → 512 | 64</text>
+
+  <!-- 512：norm → wkv_b → 32768 → split -->
+  <path class="arrow" d="M1350,1097 L1100,1097 L1100,1077"/>
+  <rect class="block" x="1000" y="1030" width="180" height="45" rx="8"/>
+  <text class="txt" x="1090" y="1052" text-anchor="middle">c_kv [N,512]</text>
+
+  <line class="arrow" x1="1090" y1="1030" x2="1090" y2="1007"/>
+  <rect class="block" x="1000" y="965" width="180" height="42" rx="8"/>
+  <text class="txt" x="1090" y="985" text-anchor="middle">RMSNorm 512</text>
+  <text class="dim" x="1090" y="1001" text-anchor="middle">c_kv' [N,512]</text>
+  <rect x="995" y="959" width="190" height="54" rx="10" fill="none" stroke="#C62828" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <text class="sub" x="1000" y="950" text-anchor="start" font-size="12" fill="#C62828">★ 缓存 → c_kv' [B,T,512]</text>
+
+  <line class="arrow" x1="1180" y1="986" x2="1193" y2="986"/>
+  <rect class="block" x="1195" y="965" width="340" height="46" rx="8"/>
+  <text class="txt" x="1365" y="986" text-anchor="middle">wkv_b [32768,512]</text>
+  <text class="dim" x="1365" y="1003" text-anchor="middle">c_kv' × wkv_bᵀ → [N,32768]</text>
+
+  <line class="arrow" x1="1365" y1="965" x2="1365" y2="940"/>
+  <rect class="block" x="1195" y="870" width="340" height="68" rx="8"/>
+  <text class="sub" x="1365" y="889" text-anchor="middle">[N,32768] → view(N,128,256)</text>
+  <text class="sub" x="1365" y="908" text-anchor="middle">split([128,128])</text>
+  <text class="sub" x="1365" y="927" text-anchor="middle" font-size="12">k_nope [N,128,128]  |  v [N,128,128]</text>
+
+  <!-- K / V -->
+  <line class="arrow" x1="1235" y1="870" x2="1235" y2="846"/>
+  <line class="arrow" x1="1440" y1="870" x2="1440" y2="846"/>
+  <rect class="block" x="1135" y="790" width="200" height="54" rx="8"/>
+  <text class="txt" x="1235" y="812" text-anchor="middle">K [N,128,192]</text>
+  <text class="sub" x="1235" y="832" text-anchor="middle" font-size="11">= k_nope(128) + k_pe'(64)</text>
+  <rect class="block" x="1355" y="790" width="170" height="54" rx="8"/>
+  <text class="txt" x="1440" y="812" text-anchor="middle">V [N,128,128]</text>
+  <text class="sub" x="1440" y="832" text-anchor="middle">每头 128 维</text>
+
+  <line class="arrow" x1="1235" y1="790" x2="1235" y2="784"/>
+  <line class="arrow" x1="1440" y1="790" x2="1440" y2="784"/>
+
+  <!-- 64：k_pe → RoPE → 拼到 K -->
+  <path class="arrow" d="M1570,1097 L1665,1097 L1665,1077"/>
+  <rect class="block" x="1600" y="1030" width="130" height="45" rx="8"/>
+  <text class="txt" x="1665" y="1052" text-anchor="middle">k_pe [N,64]</text>
+
+  <line class="arrow" x1="1665" y1="1030" x2="1665" y2="1007"/>
+  <rect class="block" x="1600" y="965" width="130" height="42" rx="8"/>
+  <text class="txt" x="1665" y="985" text-anchor="middle">RoPE</text>
+  <line class="arrow" x1="1665" y1="965" x2="1665" y2="942"/>
+  <text class="dim" x="1665" y="932" text-anchor="middle">k_pe' [N,64]</text>
+  <rect x="1598" y="914" width="134" height="26" rx="6" fill="none" stroke="#C62828" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="sub" x="1665" y="907" text-anchor="middle" font-size="12" fill="#C62828">★ 缓存 k_pe' [B,T,64]</text>
+
+  <path class="arrow-b" d="M1665,928 L1665,860 L1330,860 L1330,846"/>
+  <text class="sub" x="1500" y="855" text-anchor="start" fill="#4A90E2" font-size="12">k_pe' 拼接</text>
+  </g>
+
+  <!-- 图例 -->
+  <rect class="block" x="540" y="1296" width="22" height="14" rx="3"/>
+  <text class="sub" x="570" y="1308" text-anchor="start">Transformer 子层</text>
+  <rect class="shared" x="760" y="1296" width="22" height="14" rx="3"/>
+  <text class="sub" x="790" y="1308" text-anchor="start">共享专家</text>
+  <rect class="routed" x="940" y="1296" width="22" height="14" rx="3"/>
+  <text class="sub" x="970" y="1308" text-anchor="start">路由专家</text>
+  <line x1="1100" y1="1303" x2="1122" y2="1303" stroke="#4A90E2" stroke-width="2" stroke-dasharray="5 4"/>
+  <text class="sub" x="1130" y="1308" text-anchor="start">k_pe' 拼接</text>
+  <text class="sub" x="1350" y="1308" text-anchor="start">T = 已缓存 token 数 + 本次 N</text>
+</svg>

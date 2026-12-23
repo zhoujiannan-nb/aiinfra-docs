@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1350" viewBox="0 0 1900 1350">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <marker id="arrowb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4A90E2"/>
+    </marker>
+    <g id="oplus">
+      <circle r="13" fill="#fff" stroke="#333" stroke-width="2"/>
+      <line x1="-7" y1="0" x2="7" y2="0" stroke="#333" stroke-width="2"/>
+      <line x1="0" y1="-7" x2="0" y2="7" stroke="#333" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <style>
+    text { font-family: 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #1a1a1a; }
+    .title { font-size: 24px; font-weight: 700; fill: #111; }
+    .txt { font-size: 15px; }
+    .txt-b { font-size: 17px; font-weight: 700; }
+    .sub { font-size: 13px; fill: #444; }
+    .dim { font-family: Consolas, 'Courier New', monospace; font-size: 13px; fill: #666; }
+    .lbl { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .lbl2 { font-size: 11px; fill: #555; text-anchor: middle; }
+    .wr { fill: #C62828; font-size: 11px; font-weight: 700; }
+    .block { fill: #FFF3D6; stroke: #333; stroke-width: 2; }
+    .tens { fill: #DCE8F7; stroke: #333; stroke-width: 2; }
+    .cache { fill: #D9EAD3; stroke: #333; stroke-width: 2; }
+    .core { fill: #FFE9B8; stroke: #333; stroke-width: 2; }
+    .white { fill: #fff; stroke: #333; stroke-width: 2; }
+    .panel { fill: #F7FAFF; stroke: #4A90E2; stroke-width: 2; stroke-dasharray: 9 6; }
+    .arrow { stroke: #333; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .bus { stroke: #333; stroke-width: 2; fill: none; }
+    .bypass { stroke: #777; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .xref { stroke: #4A90E2; stroke-width: 2; fill: none; stroke-dasharray: 7 5; marker-end: url(#arrowb); }
+  </style>
+
+  <rect width="1900" height="1350" fill="#ffffff"/>
+
+  <text class="title" x="40" y="48">DeepSeek-V4.1-1017 · Attention（一层 · prefill · 以层 2 为例）</text>
+  <text class="sub" x="40" y="76">输入 [N, 5120] · Q q_lora 1280 → 64 头 × 512 · K = V 单条 512 latent · 滑窗 128 + 压缩 top-512 · 层 2 同时是压缩层和索引层：写三份缓存 + 选 top-512</text>
+
+  <!-- ================= 左：Transformer Block（自下而上） ================= -->
+  <rect class="panel" x="30" y="100" width="370" height="860" rx="14"/>
+  <text class="txt-b" x="215" y="130" text-anchor="middle">Transformer Block（一层）</text>
+  <text class="sub" x="215" y="152" text-anchor="middle">pre-norm · mHC 4 条流 · 层 2</text>
+
+  <text class="dim" x="215" y="938" text-anchor="middle">h_{l,0} [N, 4, 5120]</text>
+  <line class="arrow" x1="215" y1="926" x2="215" y2="914"/>
+
+  <rect class="block" x="95" y="864" width="240" height="48" rx="10"/>
+  <text class="txt" x="215" y="894" text-anchor="middle">attn_norm（RMSNorm）</text>
+  <line class="arrow" x1="215" y1="864" x2="215" y2="818"/>
+
+  <rect class="block" x="55" y="730" width="320" height="84" rx="10"/>
+  <text class="txt-b" x="215" y="760" text-anchor="middle">Attention（MLA + 稀疏检索）</text>
+  <text class="sub" x="215" y="782" text-anchor="middle">64 头 × 512 · 滑窗 128 + top-512</text>
+  <text class="sub" x="215" y="800" text-anchor="middle">（层内展开 →）</text>
+  <line class="arrow" x1="215" y1="730" x2="215" y2="690"/>
+
+  <use href="#oplus" x="215" y="676"/>
+  <path class="bypass" d="M215,922 L48,922 L48,676 L198,676"/>
+  <text class="dim" x="215" y="652" text-anchor="middle">h_{l,1} [N, 4, 5120]</text>
+  <line class="arrow" x1="215" y1="640" x2="215" y2="632"/>
+
+  <rect class="block" x="95" y="584" width="240" height="48" rx="10"/>
+  <text class="txt" x="215" y="614" text-anchor="middle">ffn_norm（RMSNorm）</text>
+  <line class="arrow" x1="215" y1="584" x2="215" y2="538"/>
+
+  <rect class="block" x="65" y="470" width="300" height="68" rx="10"/>
+  <text class="txt-b" x="215" y="500" text-anchor="middle">MoE</text>
+  <text class="sub" x="215" y="522" text-anchor="middle">384 专家 top-6 + 1 共享 · bias_vl</text>
+  <line class="arrow" x1="215" y1="470" x2="215" y2="442"/>
+
+  <use href="#oplus" x="215" y="428"/>
+  <path class="bypass" d="M215,640 L48,640 L48,428 L198,428"/>
+  <text class="dim" x="215" y="400" text-anchor="middle">h_{l,2} [N, 4, 5120]（→ 下一层）</text>
+
+  <path class="xref" d="M400,772 L414,772"/>
+
+  <!-- ================= 右上：Q / KV 构建 ================= -->
+  <rect class="panel" x="420" y="100" width="1460" height="860" rx="14"/>
+  <text class="txt-b" x="1150" y="130" text-anchor="middle">Attention：Q / KV 构建（naive 展开）</text>
+  <text class="sub" x="1150" y="152" text-anchor="middle">Q：q_lora 1280 → 64 头 × 512　·　KV：单条 512（K = V，无 kv_b_proj）</text>
+
+  <text class="dim" x="660" y="944" text-anchor="middle">x [N, 5120]（attn_norm 输出）</text>
+
+  <!-- Q 链（自下而上） -->
+  <line class="arrow" x1="660" y1="932" x2="660" y2="916"/>
+  <rect class="block" x="560" y="860" width="200" height="56" rx="10"/>
+  <text class="txt-b" x="660" y="884" text-anchor="middle">W_Q^A</text>
+  <text class="lbl2" x="660" y="904">[1280, 5120]</text>
+
+  <line class="arrow" x1="660" y1="860" x2="660" y2="834"/>
+  <rect class="block" x="560" y="782" width="200" height="52" rx="10"/>
+  <text class="txt" x="660" y="814" text-anchor="middle">RMSNorm 1280</text>
+
+  <line class="arrow" x1="660" y1="782" x2="660" y2="760"/>
+  <rect class="block" x="560" y="704" width="200" height="56" rx="10"/>
+  <text class="txt-b" x="660" y="728" text-anchor="middle">W_Q^B</text>
+  <text class="lbl2" x="660" y="748">[32768, 1280]</text>
+
+  <line class="arrow" x1="660" y1="704" x2="660" y2="690"/>
+  <rect class="white" x="540" y="650" width="240" height="40" rx="8"/>
+  <text class="lbl2" x="660" y="675" fill="#333">view(64, 512) · split(448, 64)</text>
+  <text class="dim" x="800" y="668">q [N, 64, 512]</text>
+
+  <line class="arrow" x1="585" y1="650" x2="585" y2="628"/>
+  <line class="arrow" x1="785" y1="650" x2="785" y2="628"/>
+  <rect class="tens" x="470" y="570" width="190" height="58" rx="10"/>
+  <text class="lbl" x="565" y="604">q_nope [N, 64, 448]</text>
+  <rect class="tens" x="690" y="570" width="170" height="58" rx="10"/>
+  <text class="lbl" x="775" y="604">q_pe [N, 64, 64]</text>
+
+  <line class="arrow" x1="860" y1="599" x2="888" y2="599"/>
+  <rect class="block" x="892" y="574" width="130" height="50" rx="10"/>
+  <text class="txt" x="957" y="605" text-anchor="middle">RoPE</text>
+  <text class="dim" x="1032" y="596">q_pe′</text>
+
+  <path class="arrow" d="M565,570 L565,500 L816,500"/>
+  <line class="arrow" x1="957" y1="574" x2="957" y2="524"/>
+
+  <!-- KV 链（自下而上） -->
+  <path class="bus" d="M660,932 L1420,932"/>
+  <line class="arrow" x1="1420" y1="932" x2="1420" y2="916"/>
+  <rect class="block" x="1330" y="860" width="180" height="56" rx="10"/>
+  <text class="txt-b" x="1420" y="884" text-anchor="middle">W_KV</text>
+  <text class="lbl2" x="1420" y="904">[512, 5120]</text>
+
+  <line class="arrow" x1="1420" y1="860" x2="1420" y2="834"/>
+  <rect class="block" x="1330" y="782" width="180" height="52" rx="10"/>
+  <text class="txt" x="1420" y="814" text-anchor="middle">RMSNorm 512</text>
+
+  <line class="arrow" x1="1420" y1="782" x2="1420" y2="760"/>
+  <rect class="tens" x="1330" y="704" width="180" height="56" rx="10"/>
+  <text class="lbl" x="1420" y="738">c_kv [N, 512]</text>
+
+  <line class="arrow" x1="1420" y1="704" x2="1420" y2="684"/>
+  <rect class="block" x="1330" y="636" width="180" height="48" rx="10"/>
+  <text class="txt" x="1420" y="666" text-anchor="middle">RoPE（尾 64）</text>
+
+  <line class="arrow" x1="1420" y1="636" x2="1420" y2="628"/>
+  <rect class="tens" x="1330" y="570" width="230" height="58" rx="10"/>
+  <text class="lbl" x="1445" y="594">K = V：c_kv′ [N, 512]</text>
+  <text class="lbl2" x="1445" y="614">448 NoPE + 64 RoPE · 直接当 K 和 V</text>
+
+  <line class="arrow" x1="1445" y1="570" x2="1445" y2="524"/>
+  <line class="arrow" x1="1560" y1="599" x2="1596" y2="599"/>
+
+  <rect class="cache" x="1600" y="570" width="220" height="58" rx="10"/>
+  <text class="lbl" x="1710" y="594">滑窗缓存 [128, 512]</text>
+  <text class="wr" x="1710" y="614" text-anchor="middle">✎ 本层写 · 每层都写 · 本层读回</text>
+
+  <!-- 注意力核 -->
+  <rect class="core" x="820" y="400" width="740" height="120" rx="10"/>
+  <text class="txt-b" x="845" y="430">稀疏注意力（64 头）</text>
+  <text class="sub" x="845" y="456" fill="#333">可见 KV = 滑窗 128 + 压缩 top-512（≤ 640 位置）</text>
+  <text class="sub" x="845" y="478" fill="#333">scores = Q·Kᵀ / √512 + attn_sink　·　A = softmax（只在可见位置）</text>
+  <text class="sub" x="845" y="500" fill="#333">O = A·V → 尾 64 反向 RoPE → wo_a（8 组）→ wo_b → [N, 5120]</text>
+
+  <!-- ================= 右下：压缩支 ================= -->
+  <rect class="panel" x="420" y="980" width="1460" height="230" rx="14"/>
+  <text class="txt-b" x="440" y="1010">压缩支（层 2 起 · prefill 一次写满）</text>
+  <text class="sub" x="440" y="1030">r=2 → N/2 · 压缩层 2/8/14/20 · 索引层 2/8/14/20/24/28/32/36 · 中间层复用，不重算</text>
+
+  <rect class="tens" x="440" y="1044" width="160" height="56" rx="10"/>
+  <text class="lbl" x="520" y="1078">x [N, 5120]</text>
+  <line class="arrow" x1="600" y1="1072" x2="626" y2="1072"/>
+
+  <rect class="block" x="630" y="1044" width="170" height="56" rx="10"/>
+  <text class="txt" x="715" y="1068" text-anchor="middle">Compressor</text>
+  <text class="lbl2" x="715" y="1088">softmax 加权池化</text>
+  <line class="arrow" x1="800" y1="1072" x2="836" y2="1072"/>
+
+  <rect class="tens" x="840" y="1044" width="190" height="56" rx="10"/>
+  <text class="lbl" x="935" y="1068">c_kv_c [N/2, 512]</text>
+  <text class="lbl2" x="935" y="1088">先不给 RoPE</text>
+
+  <line class="arrow" x1="1030" y1="1072" x2="1066" y2="1072"/>
+  <rect class="block" x="1070" y="1044" width="250" height="56" rx="10"/>
+  <text class="txt" x="1195" y="1068" text-anchor="middle">Indexer（32 头 × 128）</text>
+  <text class="lbl2" x="1195" y="1088">打分 → top-512 idxs</text>
+
+  <path class="arrow" d="M935,1044 L935,1036 L1440,1036 L1440,1044"/>
+  <rect class="block" x="1370" y="1044" width="140" height="56" rx="10"/>
+  <text class="txt" x="1440" y="1078" text-anchor="middle">RoPE（j × r）</text>
+  <line class="arrow" x1="1510" y1="1072" x2="1546" y2="1072"/>
+
+  <rect class="block" x="1550" y="1044" width="90" height="56" rx="10"/>
+  <text class="txt" x="1595" y="1078" text-anchor="middle">fp4×16</text>
+  <line class="arrow" x1="1640" y1="1072" x2="1676" y2="1072"/>
+
+  <rect class="cache" x="1680" y="1044" width="180" height="56" rx="10"/>
+  <text class="lbl" x="1770" y="1068">压缩缓存 [N/2, 512]</text>
+  <text class="wr" x="1770" y="1088" text-anchor="middle">✎ 层 2 写 · 层 3-7 读</text>
+
+  <line class="arrow" x1="1195" y1="1100" x2="1195" y2="1124"/>
+  <rect class="cache" x="1070" y="1128" width="250" height="56" rx="10"/>
+  <text class="lbl" x="1195" y="1152">index key cache [N/2, 128]</text>
+  <text class="wr" x="1195" y="1172" text-anchor="middle">✎ 层 2 写（wk 512→128）· 本层打分读</text>
+
+  <text class="sub" x="1370" y="1150">topk_idxs：层 2 算 → 层 3-7 复用</text>
+  <text class="sub" x="1370" y="1172">（索引层 2/8/14/20/24/28/32/36 各算一次）</text>
+
+  <!-- ================= 图例 ================= -->
+  <rect class="white" x="30" y="1240" width="1850" height="46" rx="8" stroke="#999"/>
+  <rect class="block" x="50" y="1252" width="32" height="22" rx="5"/>
+  <text class="sub" x="90" y="1268">计算 / 权重</text>
+  <rect class="tens" x="210" y="1252" width="32" height="22" rx="5"/>
+  <text class="sub" x="250" y="1268">张量</text>
+  <rect class="cache" x="330" y="1252" width="32" height="22" rx="5"/>
+  <text class="sub" x="370" y="1268">缓存（✎ 写 / 读）</text>
+  <rect class="core" x="540" y="1252" width="32" height="22" rx="5"/>
+  <text class="sub" x="580" y="1268">注意力核</text>
+  <use href="#oplus" x="700" y="1263"/><text class="sub" x="724" y="1268">残差</text>
+  <path class="arrow" d="M810,1263 L866,1263"/>
+  <text class="sub" x="876" y="1268">数据流</text>
+  <path class="xref" d="M990,1263 L1046,1263"/>
+  <text class="sub" x="1056" y="1268">跨区引用</text>
+
+  <text class="dim" x="30" y="1322">来源：inference/model.py L614-791（Attention）· L488-581（Indexer）· kernel.py L311（sparse_attn）· config（64×512 · q_lora 1280 · o_lora 1024 · 8 组 · 滑窗 128 · 32×128）</text>
+</svg>

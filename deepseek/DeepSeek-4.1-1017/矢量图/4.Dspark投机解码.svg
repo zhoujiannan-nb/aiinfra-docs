@@ -1,0 +1,266 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1150" viewBox="0 0 2560 1150">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #222; }
+    .h1 { font-size: 26px; font-weight: 700; }
+    .sub { font-size: 12px; fill: #666; }
+    .lane { font-size: 15px; font-weight: 700; fill: #15417e; }
+    .lbl { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .lbl2 { font-size: 10px; fill: #555; text-anchor: middle; }
+    .note { font-size: 11px; fill: #666; }
+    .comp { fill: #FFF3D6; stroke: #333; stroke-width: 2; }
+    .tens { fill: #DCE8F7; stroke: #333; stroke-width: 2; }
+    .pos { fill: #E8DEF5; stroke: #7E57C2; stroke-width: 2; }
+    .mergec { fill: #FFE9B8; stroke: #333; stroke-width: 2; }
+    .white { fill: #fff; stroke: #333; stroke-width: 2; }
+    .ok { fill: #D9EAD3; stroke: #2E7D32; stroke-width: 1.5; }
+    .bad { fill: #FCE4EC; stroke: #C2185B; stroke-width: 1.5; }
+    .panel { fill: #F7FAFF; stroke: #4A90E2; stroke-width: 1.8; stroke-dasharray: 8 5; }
+    .flow { stroke: #333; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .tap { stroke: #333; stroke-width: 2; fill: none; }
+  </style>
+
+  <rect width="2560" height="1150" fill="#fff"/>
+
+  <text class="h1" x="40" y="48">DSpark 投机解码：3 层 drafter 草拟 5 token，主干并行验证</text>
+  <text class="sub" x="40" y="76">DeepSeek-V4.1-Flash · 主干冻结 · 草稿复用主干 hidden / 窗口 KV · 不新建全量 KV cache</text>
+
+  <!-- ================= ① 主干侧 ================= -->
+  <rect class="panel" x="40" y="100" width="880" height="240" rx="12"/>
+  <text class="lane" x="60" y="130">① 主干侧：最后 3 层的注意力输入</text>
+
+  <rect class="tens" x="65" y="155" width="160" height="40" rx="6"/>
+  <text class="lbl2" x="145" y="171">L37 attn 输入</text>
+  <text class="lbl2" x="145" y="186">[1, 5120]</text>
+  <rect class="tens" x="65" y="205" width="160" height="40" rx="6"/>
+  <text class="lbl2" x="145" y="221">L38 attn 输入</text>
+  <text class="lbl2" x="145" y="236">[1, 5120]</text>
+  <rect class="tens" x="65" y="255" width="160" height="40" rx="6"/>
+  <text class="lbl2" x="145" y="271">L39 attn 输入</text>
+  <text class="lbl2" x="145" y="286">[1, 5120]</text>
+
+  <path class="tap" d="M225,175 L245,175 M225,225 L245,225 M225,275 L245,275 M245,175 L245,275"/>
+  <path class="flow" d="M245,225 L258,225"/>
+
+  <rect class="mergec" x="260" y="205" width="150" height="60" rx="8"/>
+  <text class="lbl" x="335" y="230">concat</text>
+  <text class="lbl2" x="335" y="250">[1, 15360] = 3 × 5120</text>
+
+  <path class="flow" d="M410,235 L428,235"/>
+  <rect class="comp" x="430" y="205" width="180" height="60" rx="8"/>
+  <text class="lbl" x="520" y="230">main_proj</text>
+  <text class="lbl2" x="520" y="250">Linear(15360 → 5120)</text>
+
+  <path class="flow" d="M610,235 L628,235"/>
+  <rect class="comp" x="630" y="205" width="130" height="60" rx="8"/>
+  <text class="lbl" x="695" y="230">main_norm</text>
+  <text class="lbl2" x="695" y="250">RMSNorm</text>
+
+  <path class="flow" d="M760,235 L785,235"/>
+  <text class="lbl" x="795" y="230" style="text-anchor:start">main_x [1, 5120]</text>
+  <text class="note" x="795" y="252">先 Linear 再 RMSNorm</text>
+
+  <text class="note" x="60" y="322">· 取注意力子层输入（hc 4 份均值），不是层输出；真 token 走 ② 的第 0 槽。</text>
+
+  <!-- ================= ② 草稿输入 ================= -->
+  <rect class="panel" x="950" y="100" width="910" height="240" rx="12"/>
+  <text class="lane" x="970" y="130">② 草稿输入：1 个真 token + 4 个 noise</text>
+
+  <rect class="tens" x="975" y="175" width="130" height="50" rx="6"/>
+  <text class="lbl2" x="1040" y="195">last token</text>
+  <text class="lbl2" x="1040" y="211">真实采样结果</text>
+  <text class="lbl" x="1135" y="205">+</text>
+  <rect class="tens" x="1160" y="175" width="170" height="50" rx="6"/>
+  <text class="lbl2" x="1245" y="195">noise × 4</text>
+  <text class="lbl2" x="1245" y="211">id 128799</text>
+
+  <path class="flow" d="M1330,200 L1358,200"/>
+  <rect class="comp" x="1360" y="175" width="130" height="50" rx="6"/>
+  <text class="lbl" x="1425" y="197">embed</text>
+  <text class="lbl2" x="1425" y="213">[1, 5, 5120]</text>
+
+  <path class="flow" d="M1490,200 L1518,200"/>
+  <rect class="comp" x="1520" y="175" width="160" height="50" rx="6"/>
+  <text class="lbl" x="1600" y="197">repeat hc_mult</text>
+  <text class="lbl2" x="1600" y="213">[1, 5, 4, 5120]</text>
+
+  <text class="lbl" x="1740" y="205" style="text-anchor:start">→ ③</text>
+  <text class="note" x="970" y="280">· 5 个槽并行：第 0 槽是真 token，后 4 槽是 noise。</text>
+  <text class="note" x="970" y="304">· 3 层一次前向，出 5 个位置的 base logits。</text>
+
+  <!-- 跨面板引用 -->
+  <path class="flow" d="M790,340 L790,378"/>
+  <path class="flow" d="M1600,340 L1600,378"/>
+
+  <!-- ================= ③ 3 × DSparkBlock ================= -->
+  <rect class="panel" x="40" y="380" width="1820" height="280" rx="12"/>
+  <text class="lane" x="60" y="410">③ 3 × DSparkBlock（mtp.0 / mtp.1 / mtp.2）</text>
+
+  <path class="tap" d="M60,440 L1780,440"/>
+  <text class="note" x="60" y="434">main_x [1, 5120]（每层各自投成 main_kv）</text>
+  <path class="flow" d="M280,440 L280,468"/>
+  <path class="flow" d="M740,440 L740,468"/>
+  <path class="flow" d="M1200,440 L1200,468"/>
+  <text class="note" x="80" y="462">draft x [1,5,4,5120] ↓</text>
+
+  <rect class="comp" x="80" y="470" width="400" height="120" rx="8"/>
+  <text class="lbl" x="280" y="496">DSparkBlock mtp.0</text>
+  <text class="lbl2" x="280" y="520">DSparkAttention：滑窗 128</text>
+  <text class="lbl2" x="280" y="538">main_x → main_kv → 本层窗口 cache</text>
+  <text class="lbl2" x="280" y="560">MoE：128 专家选 3</text>
+  <text class="lbl2" x="280" y="578">一次前向算 5 个位置</text>
+
+  <path class="flow" d="M480,530 L538,530"/>
+  <rect class="comp" x="540" y="470" width="400" height="120" rx="8"/>
+  <text class="lbl" x="740" y="496">DSparkBlock mtp.1</text>
+  <text class="lbl2" x="740" y="520">DSparkAttention：滑窗 128</text>
+  <text class="lbl2" x="740" y="538">main_x → main_kv → 本层窗口 cache</text>
+  <text class="lbl2" x="740" y="560">MoE：128 专家选 3</text>
+  <text class="lbl2" x="740" y="578">一次前向算 5 个位置</text>
+
+  <path class="flow" d="M940,530 L998,530"/>
+  <rect class="comp" x="1000" y="470" width="400" height="120" rx="8"/>
+  <text class="lbl" x="1200" y="496">DSparkBlock mtp.2</text>
+  <text class="lbl2" x="1200" y="520">DSparkAttention：滑窗 128</text>
+  <text class="lbl2" x="1200" y="538">main_x → main_kv → 本层窗口 cache</text>
+  <text class="lbl2" x="1200" y="560">MoE：128 专家选 3</text>
+  <text class="lbl2" x="1200" y="578">一次前向算 5 个位置</text>
+
+  <path class="flow" d="M1400,530 L1458,530"/>
+  <rect class="tens" x="1460" y="470" width="360" height="120" rx="8"/>
+  <text class="lbl" x="1640" y="505">hidden [1, 5, 5120]</text>
+  <text class="lbl2" x="1640" y="530">3 层输出，5 个位置一次算完</text>
+  <text class="lbl2" x="1640" y="552">→ ④ 头部</text>
+
+  <text class="note" x="60" y="630">· 3 层都是完整 Block（attention + MoE），不是只有 attention；MoE 为 128 专家选 3。</text>
+  <text class="note" x="60" y="650">· 草稿注意力只看 128 个 main_x 窗口 + 5 个草稿槽；不维护全量 KV。</text>
+
+  <!-- ================= ④ 头部 ================= -->
+  <rect class="panel" x="40" y="690" width="900" height="360" rx="12"/>
+  <text class="lane" x="60" y="720">④ 头部：Markov 偏置 → 5 个草稿 + 置信度</text>
+
+  <rect class="tens" x="70" y="750" width="170" height="50" rx="6"/>
+  <text class="lbl" x="155" y="772">hidden</text>
+  <text class="lbl2" x="155" y="790">[1, 5, 5120]</text>
+  <path class="flow" d="M240,775 L268,775"/>
+  <rect class="comp" x="270" y="750" width="190" height="50" rx="6"/>
+  <text class="lbl" x="365" y="772">hc_pre → RMSNorm</text>
+  <text class="lbl2" x="365" y="790">收成 1 份</text>
+  <path class="flow" d="M460,775 L488,775"/>
+  <rect class="comp" x="490" y="750" width="220" height="50" rx="6"/>
+  <text class="lbl" x="600" y="772">head → base logits</text>
+  <text class="lbl2" x="600" y="790">[1, 5, vocab]</text>
+
+  <rect class="comp" x="70" y="830" width="230" height="90" rx="8"/>
+  <text class="lbl" x="185" y="853">Markov head</text>
+  <text class="lbl2" x="185" y="873">prev token → embed(256) → head</text>
+  <text class="lbl2" x="185" y="891">logits[i] += vocab bias</text>
+  <text class="lbl2" x="185" y="909">循环 5 次</text>
+
+  <path class="flow" d="M600,800 L600,930 L302,930 L302,878"/>
+  <text class="note" x="430" y="924">已草拟 token</text>
+
+  <path class="flow" d="M300,875 L338,875"/>
+  <rect class="mergec" x="340" y="845" width="230" height="60" rx="8"/>
+  <text class="lbl" x="455" y="868">sample → output_ids</text>
+  <text class="lbl2" x="455" y="888">[真 token, d1, d2, d3, d4, d5]</text>
+
+  <rect class="pos" x="620" y="830" width="300" height="90" rx="8"/>
+  <text class="lbl" x="770" y="853">confidence_head</text>
+  <text class="lbl2" x="770" y="873">[hidden ∥ markov_embed]</text>
+  <text class="lbl2" x="770" y="891">→ [1, 5] 每槽接受概率</text>
+  <text class="lbl2" x="770" y="909">用于调度验证长度</text>
+
+  <text class="note" x="70" y="970">· 5 个槽都是草稿；Markov 头逐槽修正 logits，不是修正历史 token。</text>
+  <text class="note" x="70" y="994">· output_ids 长度 6 = 真 token + 5 个 draft。</text>
+  <text class="note" x="70" y="1018">· 两个头：Markov 管 token 依赖，confidence 管接受概率。</text>
+
+  <!-- ================= ⑤ 验证 ================= -->
+  <rect class="panel" x="970" y="690" width="890" height="360" rx="12"/>
+  <text class="lane" x="990" y="720">⑤ 验证：回主干并行校验，接受最长前缀</text>
+
+  <rect class="pos" x="990" y="750" width="250" height="60" rx="8"/>
+  <text class="lbl" x="1115" y="773">confidence → 验证长度 L</text>
+  <text class="lbl2" x="1115" y="793">按接受率 + 吞吐曲线选 L (1..5)</text>
+  <path class="flow" d="M1240,780 L1268,780"/>
+  <rect class="comp" x="1270" y="750" width="250" height="60" rx="8"/>
+  <text class="lbl" x="1395" y="773">主干并行 forward</text>
+  <text class="lbl2" x="1395" y="793">[真 token, d1 .. dL]</text>
+  <path class="flow" d="M1520,780 L1548,780"/>
+  <rect class="white" x="1550" y="750" width="250" height="60" rx="8"/>
+  <text class="lbl" x="1675" y="773">最长匹配前缀</text>
+  <text class="lbl2" x="1675" y="793">拒绝后缀由主干重采样</text>
+
+  <rect class="ok" x="1000" y="850" width="80" height="40" rx="6"/>
+  <text class="lbl" x="1040" y="875">d1</text>
+  <rect class="ok" x="1090" y="850" width="80" height="40" rx="6"/>
+  <text class="lbl" x="1130" y="875">d2</text>
+  <rect class="ok" x="1180" y="850" width="80" height="40" rx="6"/>
+  <text class="lbl" x="1220" y="875">d3</text>
+  <rect class="bad" x="1270" y="850" width="80" height="40" rx="6"/>
+  <text class="lbl" x="1310" y="875">d4</text>
+  <rect class="bad" x="1360" y="850" width="80" height="40" rx="6"/>
+  <text class="lbl" x="1400" y="875">d5</text>
+  <text class="note" x="1000" y="918">绿 = 接受前缀；红 = 拒绝后缀，回主干补</text>
+
+  <text class="note" x="990" y="950">· 验证用主干已有 KV cache；drafter 只有 main_x 的 128 窗口 cache。</text>
+  <text class="note" x="990" y="974">· 不新建全量 KV cache。</text>
+  <text class="note" x="990" y="998">· 拒绝后缀由主干重采样，不必重跑整块。</text>
+  <text class="note" x="990" y="1022">· 本仓库只实现草稿 forward_spec；验证/调度属部署逻辑（论文 §2.4.3）。</text>
+
+  <!-- ================= 右侧独立说明：Markov 偏置 ================= -->
+  <rect class="panel" x="1890" y="100" width="630" height="950" rx="12"/>
+  <text class="lane" x="1910" y="132">Markov 偏置修正：低秩 bigram 查表</text>
+  <text class="note" x="1910" y="156">V = 129280（词表），r = 256；W1 / W2 随 drafter 训练</text>
+
+  <!-- 共享权重 -->
+  <rect class="tens" x="1910" y="175" width="590" height="105" rx="8"/>
+  <text class="lbl" x="2205" y="198">共享的两份可训练权重</text>
+  <text x="1925" y="222" style="font-size:13px;font-family:Consolas,'Cascadia Mono',monospace">W1 = [129280, 256]　= embed.weight</text>
+  <text x="1925" y="246" style="font-size:13px;font-family:Consolas,'Cascadia Mono',monospace">W2 = [256, 129280]　（用 head.weight [129280, 256] 转置）</text>
+  <text x="1925" y="270" style="font-size:13px">五个位置共享同一套 W1 / W2；参数量 ≈ 66.2M</text>
+
+  <!-- 单个位置 -->
+  <rect class="white" x="1910" y="300" width="590" height="150" rx="8"/>
+  <text class="lbl" x="2205" y="326">单个位置怎么算</text>
+  <text x="1925" y="352" style="font-size:13px">U[i] = 主干 head 在第 i 槽的 base logits，[V]（5 槽并行）</text>
+  <text x="1925" y="378" style="font-size:13px;font-family:Consolas,'Cascadia Mono',monospace">b[i] = W1[x[i-1]] * W2，[V]　（前一个 token 带来的偏置）</text>
+  <text x="1925" y="404" style="font-size:13px;font-family:Consolas,'Cascadia Mono',monospace">logits[i] = U[i] + b[i]  -&gt;  采样 x[i]（Gumbel-max）</text>
+  <text class="note" x="1925" y="430">b 的每个分量 = 对词表一个候选 token 分数的加减量；U 只由该槽 hidden 决定</text>
+
+  <!-- 五个位置完整串联 -->
+  <rect class="mergec" x="1910" y="470" width="590" height="410" rx="8"/>
+  <text class="lbl" x="2205" y="496">五个位置完整串起来</text>
+  <text class="note" x="1925" y="518">共享同一套 W1 / W2，只有“前一个 token”在变</text>
+
+  <rect class="ok" x="1925" y="540" width="560" height="48" rx="6"/>
+  <text x="1940" y="570" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">位置 1   U[1] + W1[I] * W2   -&gt;   x[1] = love</text>
+  <path class="flow" d="M2205,588 L2205,602"/>
+  <rect class="tens" x="1925" y="604" width="560" height="48" rx="6"/>
+  <text x="1940" y="634" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">位置 2   U[2] + W1[love] * W2   -&gt;   x[2] = you</text>
+  <path class="flow" d="M2205,652 L2205,666"/>
+  <rect class="tens" x="1925" y="668" width="560" height="48" rx="6"/>
+  <text x="1940" y="698" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">位置 3   U[3] + W1[you] * W2   -&gt;   x[3]</text>
+  <path class="flow" d="M2205,716 L2205,730"/>
+  <rect class="tens" x="1925" y="732" width="560" height="48" rx="6"/>
+  <text x="1940" y="762" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">位置 4   U[4] + W1[x[3]] * W2   -&gt;   x[4]</text>
+  <path class="flow" d="M2205,780 L2205,794"/>
+  <rect class="tens" x="1925" y="796" width="560" height="48" rx="6"/>
+  <text x="1940" y="826" style="font-size:14px;font-family:Consolas,'Cascadia Mono',monospace">位置 5   U[5] + W1[x[4]] * W2   -&gt;   x[5]</text>
+  <text class="note" x="1925" y="862">U[i] 来自 5 槽并行 hidden；绿框 = 真实前文 token，其余 = 刚采样的草稿</text>
+
+  <!-- 要点 -->
+  <rect class="pos" x="1910" y="900" width="590" height="130" rx="8"/>
+  <text class="lbl" x="2205" y="926">为什么是这种修正</text>
+  <text class="note" x="1925" y="952">· 一阶：只看前一个 token，长上下文交给 3 层 drafter</text>
+  <text class="note" x="1925" y="974">· 低秩：2×V×256 ≈ 66.2M 替代 V×V ≈ 16.7B 的 bigram 表</text>
+  <text class="note" x="1925" y="996">· markov_embed [256] 也送 confidence_head 判该槽可信度</text>
+  <text class="note" x="1925" y="1018">· W1 = embed.weight；W2 由 head.weight 转置得到</text>
+
+  <text class="note" x="40" y="1100" fill="#888">来源：inference/model.py L1023-L1159（DSparkAttention / DSparkBlock / forward_spec）· config L5-L12, L131-L136</text>
+</svg>

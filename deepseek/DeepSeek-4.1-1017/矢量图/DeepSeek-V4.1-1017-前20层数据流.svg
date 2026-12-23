@@ -1,0 +1,698 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="2660" viewBox="0 0 4000 2660">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#6B6459"/>
+    </marker>
+    <marker id="arrowg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#8A7A55"/>
+    </marker>
+    <marker id="arrowv" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#9B7BC4"/>
+    </marker>
+    <style>
+      .bg { fill: #F7F4EC; }
+      .title { font: 700 28px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; }
+      .sub { font: 13px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #6B6459; }
+      .h2 { font: 700 15px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #3A352C; }
+      .lbl { font: 700 15px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; }
+      .lbl2 { font: 10px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #7A7367; }
+      .chip { font: 700 12px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; text-anchor: middle; }
+      .chips { font: 9px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #4A453D; text-anchor: middle; }
+      .grouplbl { font: 700 12px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #5C6B7A; }
+      .note { font: 11px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #6B6459; }
+      .tiny { font: 10px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #7A7367; }
+      .cachebold { font: 700 15px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; }
+      .cachetxt { font: 12px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #3A352C; }
+      .center { text-anchor: middle; }
+      .end { text-anchor: end; }
+      .layer { fill: #FFFDF7; stroke: #C9B27A; stroke-width: 1.4; }
+      .group { fill: #FCFAF4; stroke: #C9B27A; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .merge { fill: #FFF9E9; stroke: #C9B27A; stroke-width: 1.4; }
+      .h20 { fill: #F0EAD8; stroke: #B9A26B; stroke-width: 1.6; }
+      .swa { fill: #DFF0DF; stroke: #8FBF8F; stroke-width: 1; }
+      .csaF { fill: #D8E8FA; stroke: #7FA8D9; stroke-width: 1; }
+      .csaR { fill: #E8EDF2; stroke: #9FB0C4; stroke-width: 1; }
+      .moe { fill: #EFE0F5; stroke: #B98BC9; stroke-width: 1; }
+      .engram { fill: #E4D8F5; stroke: #9B7BC4; stroke-width: 1.4; }
+      .cache { fill: #EAF3FC; stroke: #7FA8D9; stroke-width: 1.4; stroke-dasharray: 6 4; }
+      .rail { stroke: #B9A26B; stroke-width: 2.2; fill: none; }
+      .arrow { stroke: #6B6459; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .arrowd { stroke: #8A7A55; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrowg); }
+      .arrowv { stroke: #9B7BC4; stroke-width: 1.5; fill: none; marker-end: url(#arrowv); }
+          .panel { font: 700 18px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #2D2A24; }
+      .tableh { font: 700 12px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #3A352C; }
+      .tablec { font: 11px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #3A352C; }
+      .tablec2 { font: 10.5px 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #5C564D; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="4000" height="2660"/>
+
+  <text class="title" x="60" y="50">DeepSeek-V4.1-1017 · 40 层数据流（0–39）</text>
+  <text class="sub" x="60" y="78">0-based 层号 · 每层 = mHC(attn) + mHC(MoE) · H 始终 [N, 4, 5120]，attn/MoE 内部才 collapse 成 [N, 5120]</text>
+  <text class="panel" x="60" y="104">前 20 层（0–19，常称 Encoder 段）</text>
+
+  <!-- ================= 图例 ================= -->
+  <text class="h2" x="1250" y="118">图例</text>
+  <rect class="swa" x="1260" y="130" width="18" height="18" rx="3"/>
+  <text class="note" x="1286" y="144">SWA 128（每层私有）</text>
+  <rect class="csaF" x="1260" y="158" width="18" height="18" rx="3"/>
+  <text class="note" x="1286" y="172">CSA Full（自算并发布）</text>
+  <rect class="csaR" x="1260" y="186" width="18" height="18" rx="3"/>
+  <text class="note" x="1286" y="200">CSA Reuse（读上一份）</text>
+  <rect class="moe" x="1580" y="130" width="18" height="18" rx="3"/>
+  <text class="note" x="1606" y="144">MoE（384 选 6）</text>
+  <rect class="engram" x="1580" y="158" width="18" height="18" rx="3"/>
+  <text class="note" x="1606" y="172">Engram（layer 1 / 14）</text>
+  <rect class="cache" x="1580" y="186" width="18" height="18" rx="3"/>
+  <text class="note" x="1606" y="200">共享压缩 KV cache</text>
+  <text class="tiny" x="1250" y="220">SWA window [B, 128, 512]/层（每层私有）；共享 cache 按执行顺序覆盖，三段不是同时存在。</text>
+
+  <!-- ================= 输入 ================= -->
+  <rect class="merge" x="60" y="130" width="250" height="62" rx="8"/>
+  <text class="lbl" x="80" y="156">文本 token ids</text>
+  <text class="tiny" x="80" y="176">[N_text]</text>
+
+  <rect class="merge" x="60" y="206" width="250" height="78" rx="8"/>
+  <text class="lbl" x="80" y="232">图像 span</text>
+  <text class="tiny" x="80" y="252">ViT（32L）→ Aligner（3×3）</text>
+  <text class="tiny" x="80" y="270">[L, 5120]</text>
+
+  <path class="arrow" d="M310,161 L430,164"/>
+  <path class="arrow" d="M310,245 L430,184"/>
+
+  <rect class="merge" x="430" y="140" width="240" height="64" rx="8"/>
+  <text class="lbl" x="450" y="168">merge</text>
+  <text class="tiny" x="450" y="188">h [N, 5120]</text>
+
+  <path class="arrow" d="M550,204 L550,222"/>
+
+  <rect class="merge" x="430" y="222" width="240" height="70" rx="8"/>
+  <text class="lbl" x="450" y="250">mHC 展开</text>
+  <text class="tiny" x="450" y="272">H [N, 4, 5120] · 4 条残差流</text>
+
+  <text class="tiny" x="60" y="306">文本与图像在 merge 时合成同一序列；图像 span 的行覆盖成 ViT/Aligner 特征。</text>
+
+  <!-- ================= 残差流主干 ================= -->
+  <path class="rail" d="M550,292 L550,300 L660,300 L660,2035"/>
+  <path class="arrow" d="M660,2035 L680,2035"/>
+  <text class="tiny" x="646" y="1200" transform="rotate(-90 646 1200)" text-anchor="middle">H [N, 4, 5120] · mHC 残差流（4 条）</text>
+
+  <!-- ================= 共享压缩 KV 标题 ================= -->
+  <text class="h2" x="1250" y="258">共享压缩 KV cache</text>
+  <text class="tiny" x="1250" y="278">同一块 cache，按执行顺序覆盖；不是三份同时存在。</text>
+  <text class="tiny" x="1250" y="310">每层右侧：W 窗口 cache 128×512 · C 压缩 KV · I index key</text>
+  <text class="tiny" x="1250" y="328">↑ 发布（写）· ↳ 复用（读）；W 每层都有，C/I 只有 source 层写</text>
+  <text class="tiny" x="1250" y="346">KV latent [N, 512] = [N, 448] NoPE + [N, 64] RoPE（同一 latent，K=V）
+  <text class="tiny" x="1250" y="364">W 固定 128 槽；prefill 当前 chunk 的 KV 是 [N, 512]，cache 只留最近 128</text></text>
+
+  <!-- ================= Layer 0 ================= -->
+  <rect class="layer" x="680" y="340" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="367">L0</text>
+  <text class="lbl2" x="692" y="385">Block 0</text>
+  <rect class="swa" x="738" y="350" width="160" height="44" rx="6"/>
+  <text class="chip" x="818" y="370">SWA 128</text>
+  <text class="chips" x="818" y="385">ratio = 0 · 无 CSA</text>
+  <rect class="moe" x="906" y="350" width="96" height="44" rx="6"/>
+  <text class="chip" x="954" y="377">MoE</text>
+  <path class="arrow" d="M660,372 L680,372"/>
+
+  <!-- ================= Layer 1 ================= -->
+  <rect class="layer" x="680" y="420" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="447">L1</text>
+  <text class="lbl2" x="692" y="465">Block 1</text>
+  <rect class="swa" x="738" y="430" width="160" height="44" rx="6"/>
+  <text class="chip" x="818" y="450">SWA 128</text>
+  <text class="chips" x="818" y="465">ratio = 0 · 无 CSA</text>
+  <rect class="moe" x="906" y="430" width="96" height="44" rx="6"/>
+  <text class="chip" x="954" y="457">MoE</text>
+  <path class="arrow" d="M660,452 L680,452"/>
+
+  <rect class="engram" x="420" y="420" width="220" height="64" rx="8"/>
+  <text class="lbl" x="438" y="446">Engram (layer 1)</text>
+  <text class="tiny" x="438" y="462">4 条残差流各写一次 · gate [N, 4]</text>
+  <text class="tiny" x="438" y="476">形状不变 [N, 4, 5120]</text>
+  <path class="arrowv" d="M640,452 L658,452"/>
+  <circle cx="660" cy="452" r="4" fill="#9B7BC4"/>
+
+  <!-- ================= Layer 2 ================= -->
+  <rect class="layer" x="680" y="500" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="527">L2</text>
+  <text class="lbl2" x="692" y="545">Block 2</text>
+  <rect class="swa" x="738" y="510" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="537">SWA 128</text>
+  <rect class="csaF" x="842" y="510" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="530">CSA r=2</text>
+  <text class="chips" x="914" y="545">Full（发布）</text>
+  <rect class="moe" x="994" y="510" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="537">MoE</text>
+  <path class="arrow" d="M660,532 L680,532"/>
+
+  <!-- ================= Layers 3–7 ================= -->
+  <rect class="group" x="668" y="580" width="484" height="400" rx="10"/>
+  <text class="grouplbl" x="680" y="600">Layers 3–7 · CSA(ratio=2) Reuse ← layer 2</text>
+  <text class="tiny end" x="1140" y="600">×5</text>
+
+  <rect class="layer" x="680" y="610" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="637">L3</text>
+  <rect class="swa" x="738" y="620" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="647">SWA 128</text>
+  <rect class="csaR" x="842" y="620" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="640">CSA r=2</text>
+  <text class="chips" x="914" y="655">Reuse</text>
+  <rect class="moe" x="994" y="620" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="647">MoE</text>
+  <path class="arrow" d="M660,642 L680,642"/>
+
+  <rect class="layer" x="680" y="686" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="713">L4</text>
+  <rect class="swa" x="738" y="696" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="723">SWA 128</text>
+  <rect class="csaR" x="842" y="696" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="716">CSA r=2</text>
+  <text class="chips" x="914" y="731">Reuse</text>
+  <rect class="moe" x="994" y="696" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="723">MoE</text>
+  <path class="arrow" d="M660,718 L680,718"/>
+
+  <rect class="layer" x="680" y="762" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="789">L5</text>
+  <rect class="swa" x="738" y="772" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="799">SWA 128</text>
+  <rect class="csaR" x="842" y="772" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="792">CSA r=2</text>
+  <text class="chips" x="914" y="807">Reuse</text>
+  <rect class="moe" x="994" y="772" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="799">MoE</text>
+  <path class="arrow" d="M660,794 L680,794"/>
+
+  <rect class="layer" x="680" y="838" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="865">L6</text>
+  <rect class="swa" x="738" y="848" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="875">SWA 128</text>
+  <rect class="csaR" x="842" y="848" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="868">CSA r=2</text>
+  <text class="chips" x="914" y="883">Reuse</text>
+  <rect class="moe" x="994" y="848" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="875">MoE</text>
+  <path class="arrow" d="M660,870 L680,870"/>
+
+  <rect class="layer" x="680" y="914" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="941">L7</text>
+  <rect class="swa" x="738" y="924" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="951">SWA 128</text>
+  <rect class="csaR" x="842" y="924" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="944">CSA r=2</text>
+  <text class="chips" x="914" y="959">Reuse</text>
+  <rect class="moe" x="994" y="924" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="951">MoE</text>
+  <path class="arrow" d="M660,946 L680,946"/>
+
+  <!-- ================= Layer 8 ================= -->
+  <rect class="layer" x="680" y="1000" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1027">L8</text>
+  <text class="lbl2" x="692" y="1045">Block 8</text>
+  <rect class="swa" x="738" y="1010" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1037">SWA 128</text>
+  <rect class="csaF" x="842" y="1010" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1030">CSA r=2</text>
+  <text class="chips" x="914" y="1045">Full（发布）</text>
+  <rect class="moe" x="994" y="1010" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1037">MoE</text>
+  <path class="arrow" d="M660,1032 L680,1032"/>
+
+  <!-- ================= Layers 9–13 ================= -->
+  <rect class="group" x="668" y="1080" width="484" height="400" rx="10"/>
+  <text class="grouplbl" x="680" y="1100">Layers 9–13 · CSA(ratio=2) Reuse ← layer 8</text>
+  <text class="tiny end" x="1140" y="1100">×5</text>
+
+  <rect class="layer" x="680" y="1110" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1137">L9</text>
+  <rect class="swa" x="738" y="1120" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1147">SWA 128</text>
+  <rect class="csaR" x="842" y="1120" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1140">CSA r=2</text>
+  <text class="chips" x="914" y="1155">Reuse</text>
+  <rect class="moe" x="994" y="1120" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1147">MoE</text>
+  <path class="arrow" d="M660,1142 L680,1142"/>
+
+  <rect class="layer" x="680" y="1186" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1213">L10</text>
+  <rect class="swa" x="738" y="1196" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1223">SWA 128</text>
+  <rect class="csaR" x="842" y="1196" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1216">CSA r=2</text>
+  <text class="chips" x="914" y="1231">Reuse</text>
+  <rect class="moe" x="994" y="1196" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1223">MoE</text>
+  <path class="arrow" d="M660,1218 L680,1218"/>
+
+  <rect class="layer" x="680" y="1262" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1289">L11</text>
+  <rect class="swa" x="738" y="1272" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1299">SWA 128</text>
+  <rect class="csaR" x="842" y="1272" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1292">CSA r=2</text>
+  <text class="chips" x="914" y="1307">Reuse</text>
+  <rect class="moe" x="994" y="1272" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1299">MoE</text>
+  <path class="arrow" d="M660,1294 L680,1294"/>
+
+  <rect class="layer" x="680" y="1338" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1365">L12</text>
+  <rect class="swa" x="738" y="1348" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1375">SWA 128</text>
+  <rect class="csaR" x="842" y="1348" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1368">CSA r=2</text>
+  <text class="chips" x="914" y="1383">Reuse</text>
+  <rect class="moe" x="994" y="1348" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1375">MoE</text>
+  <path class="arrow" d="M660,1370 L680,1370"/>
+
+  <rect class="layer" x="680" y="1414" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1441">L13</text>
+  <rect class="swa" x="738" y="1424" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1451">SWA 128</text>
+  <rect class="csaR" x="842" y="1424" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1444">CSA r=2</text>
+  <text class="chips" x="914" y="1459">Reuse</text>
+  <rect class="moe" x="994" y="1424" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1451">MoE</text>
+  <path class="arrow" d="M660,1446 L680,1446"/>
+
+  <!-- ================= Layer 14 ================= -->
+  <rect class="layer" x="680" y="1500" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1527">L14</text>
+  <text class="lbl2" x="692" y="1545">Block 14</text>
+  <rect class="swa" x="738" y="1510" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1537">SWA 128</text>
+  <rect class="csaF" x="842" y="1510" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1530">CSA r=2</text>
+  <text class="chips" x="914" y="1545">Full（发布）</text>
+  <rect class="moe" x="994" y="1510" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1537">MoE</text>
+  <path class="arrow" d="M660,1532 L680,1532"/>
+
+  <rect class="engram" x="420" y="1500" width="220" height="64" rx="8"/>
+  <text class="lbl" x="438" y="1526">Engram (layer 14)</text>
+  <text class="tiny" x="438" y="1542">4 条残差流各写一次 · gate [N, 4]</text>
+  <text class="tiny" x="438" y="1556">形状不变 [N, 4, 5120]</text>
+  <path class="arrowv" d="M640,1532 L658,1532"/>
+  <circle cx="660" cy="1532" r="4" fill="#9B7BC4"/>
+
+  <!-- ================= Layers 15–19 ================= -->
+  <rect class="group" x="668" y="1580" width="484" height="400" rx="10"/>
+  <text class="grouplbl" x="680" y="1600">Layers 15–19 · CSA(ratio=2) Reuse ← layer 14</text>
+  <text class="tiny end" x="1140" y="1600">×5</text>
+
+  <rect class="layer" x="680" y="1610" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1637">L15</text>
+  <rect class="swa" x="738" y="1620" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1647">SWA 128</text>
+  <rect class="csaR" x="842" y="1620" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1640">CSA r=2</text>
+  <text class="chips" x="914" y="1655">Reuse</text>
+  <rect class="moe" x="994" y="1620" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1647">MoE</text>
+  <path class="arrow" d="M660,1642 L680,1642"/>
+
+  <rect class="layer" x="680" y="1686" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1713">L16</text>
+  <rect class="swa" x="738" y="1696" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1723">SWA 128</text>
+  <rect class="csaR" x="842" y="1696" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1716">CSA r=2</text>
+  <text class="chips" x="914" y="1731">Reuse</text>
+  <rect class="moe" x="994" y="1696" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1723">MoE</text>
+  <path class="arrow" d="M660,1718 L680,1718"/>
+
+  <rect class="layer" x="680" y="1762" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1789">L17</text>
+  <rect class="swa" x="738" y="1772" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1799">SWA 128</text>
+  <rect class="csaR" x="842" y="1772" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1792">CSA r=2</text>
+  <text class="chips" x="914" y="1807">Reuse</text>
+  <rect class="moe" x="994" y="1772" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1799">MoE</text>
+  <path class="arrow" d="M660,1794 L680,1794"/>
+
+  <rect class="layer" x="680" y="1838" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1865">L18</text>
+  <rect class="swa" x="738" y="1848" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1875">SWA 128</text>
+  <rect class="csaR" x="842" y="1848" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1868">CSA r=2</text>
+  <text class="chips" x="914" y="1883">Reuse</text>
+  <rect class="moe" x="994" y="1848" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1875">MoE</text>
+  <path class="arrow" d="M660,1870 L680,1870"/>
+
+  <rect class="layer" x="680" y="1914" width="460" height="64" rx="8"/>
+  <text class="lbl" x="692" y="1941">L19</text>
+  <rect class="swa" x="738" y="1924" width="96" height="44" rx="6"/>
+  <text class="chip" x="786" y="1951">SWA 128</text>
+  <rect class="csaR" x="842" y="1924" width="144" height="44" rx="6"/>
+  <text class="chip" x="914" y="1944">CSA r=2</text>
+  <text class="chips" x="914" y="1959">Reuse</text>
+  <rect class="moe" x="994" y="1924" width="64" height="44" rx="6"/>
+  <text class="chip" x="1026" y="1951">MoE</text>
+  <path class="arrow" d="M660,1946 L680,1946"/>
+
+  <!-- ================= 共享 cache 段 A / B / C ================= -->
+  <rect class="cache" x="1280" y="610" width="380" height="368" rx="10"/>
+  <text class="cachebold" x="1300" y="642">layer 2 发布</text>
+  <text class="cachetxt" x="1300" y="670">KV [B, N/2, 512] · index k [B, N/2, 128]</text>
+  <text class="cachetxt" x="1300" y="694">topk_idxs [B, N, ≤512]</text>
+  <text class="cachetxt" x="1300" y="718">↓ 供 layer 3–7 复用</text>
+  <g opacity="0.95">
+    <rect x="1310" y="760" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="782" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="804" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="826" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="848" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="870" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  </g>
+  <text class="tiny" x="1300" y="950">压缩 latent：K=V，1 latent / 2 token</text>
+
+  <rect class="cache" x="1280" y="1110" width="380" height="368" rx="10"/>
+  <text class="cachebold" x="1300" y="1142">layer 8 发布</text>
+  <text class="cachetxt" x="1300" y="1170">KV [B, N/2, 512] · index k [B, N/2, 128]</text>
+  <text class="cachetxt" x="1300" y="1194">topk_idxs [B, N, ≤512]</text>
+  <text class="cachetxt" x="1300" y="1218">↓ 供 layer 9–13 复用</text>
+  <g opacity="0.95">
+    <rect x="1310" y="1260" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1282" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1304" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1326" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1348" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1370" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  </g>
+  <text class="tiny" x="1300" y="1450">压缩 latent：K=V，1 latent / 2 token</text>
+
+  <rect class="cache" x="1280" y="1610" width="380" height="368" rx="10"/>
+  <text class="cachebold" x="1300" y="1642">layer 14 发布</text>
+  <text class="cachetxt" x="1300" y="1670">KV [B, N/2, 512] · index k [B, N/2, 128]</text>
+  <text class="cachetxt" x="1300" y="1694">topk_idxs [B, N, ≤512]</text>
+  <text class="cachetxt" x="1300" y="1718">↓ 供 layer 15–19 复用</text>
+  <g opacity="0.95">
+    <rect x="1310" y="1760" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1782" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1804" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1826" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1848" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+    <rect x="1310" y="1870" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  </g>
+  <text class="tiny" x="1300" y="1950">压缩 latent：K=V，1 latent / 2 token</text>
+
+  <!-- 写入箭头 -->
+  <path class="arrow" d="M1140,532 L1210,532 L1210,640 L1280,640"/>
+  <text class="tiny" x="1148" y="522">write</text>
+  <path class="arrow" d="M1140,1032 L1210,1032 L1210,1140 L1280,1140"/>
+  <text class="tiny" x="1148" y="1022">write</text>
+  <path class="arrow" d="M1140,1532 L1210,1532 L1210,1640 L1280,1640"/>
+  <text class="tiny" x="1148" y="1522">write</text>
+
+  <!-- 读取箭头 -->
+  <path class="arrow" d="M1280,820 L1160,820 L1152,820"/>
+  <text class="tiny end" x="1270" y="808">read ×5</text>
+  <path class="arrow" d="M1280,1320 L1160,1320 L1152,1320"/>
+  <text class="tiny end" x="1270" y="1308">read ×5</text>
+  <path class="arrow" d="M1280,1820 L1160,1820 L1152,1820"/>
+  <text class="tiny end" x="1270" y="1808">read ×5</text>
+
+  <!-- 覆盖箭头 -->
+  <path class="arrowd" d="M1470,978 L1470,1110"/>
+  <text class="tiny" x="1480" y="1048">覆盖</text>
+  <path class="arrowd" d="M1470,1478 L1470,1610"/>
+  <text class="tiny" x="1480" y="1548">覆盖</text>
+
+  <!-- ================= H20 ================= -->
+  <path class="arrow" d="M910,1978 L910,2000"/>
+  <rect class="h20" x="680" y="2000" width="460" height="70" rx="10"/>
+  <text class="lbl" x="700" y="2030">H20 [N, 4, 5120]</text>
+  <text class="tiny" x="700" y="2052">layer 19 的输出 · 不是架构边界</text>
+
+
+  <line x1="2020" y1="100" x2="2020" y2="2220" stroke="#D9D2C3" stroke-width="1.2" stroke-dasharray="6 6"/>
+  <text class="panel" x="2680" y="104">后 20 层（20–39，常称 Decoder 段）</text>
+  <text class="note" x="2680" y="140">layer 20 起 ratio=1：只有 L20 发布压缩 KV / index k / candidates；</text>
+  <text class="note" x="2680" y="162">24/28/32/36 只发布 topk_idxs，压缩 KV / index k 仍读 L20 的。</text>
+
+  <rect class="merge" x="2680" y="250" width="460" height="70" rx="8"/>
+  <text class="lbl" x="2700" y="280">H20 [N, 4, 5120]</text>
+  <text class="tiny" x="2700" y="302">来自 layer 19</text>
+  <path class="arrow" d="M2910,320 L2910,340"/>
+
+  <path class="rail" d="M2680,285 L2660,285 L2660,2155 L2680,2155"/>
+  <text class="tiny" x="2646" y="1200" transform="rotate(-90 2646 1200)" text-anchor="middle">H [N, 4, 5120] · mHC 残差流（4 条）</text>
+<rect class="layer" x="2680" y="340" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="367">L20</text>
+  <text class="lbl2" x="2692" y="385">Block 20</text>
+  <rect x="2738" y="350" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="378">SWA 128</text><rect x="2842" y="350" width="144" height="44" rx="6" fill="#D8E8FA" stroke="#7FA8D9" stroke-width="1"/><text class="chip" x="2914" y="370">CSA r=1</text><text class="chips" x="2914" y="385">KV+IDX+CAND</text><rect x="2994" y="350" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="378">MoE</text><rect class="group" x="2668" y="420" width="484" height="256" rx="10"/>
+  <text class="grouplbl" x="2680" y="440">Layers 21–23 · Reuse KV/IDX ← L20</text>
+  <text class="tiny end" x="3140" y="440">×3</text><rect class="layer" x="2680" y="450" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="477">L21</text>
+  
+  <rect x="2738" y="460" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="488">SWA 128</text><rect x="2842" y="460" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="480">CSA r=1</text><text class="chips" x="2914" y="495">Reuse L20</text><rect x="2994" y="460" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="488">MoE</text><rect class="layer" x="2680" y="526" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="553">L22</text>
+  
+  <rect x="2738" y="536" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="564">SWA 128</text><rect x="2842" y="536" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="556">CSA r=1</text><text class="chips" x="2914" y="571">Reuse L20</text><rect x="2994" y="536" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="564">MoE</text><rect class="layer" x="2680" y="602" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="629">L23</text>
+  
+  <rect x="2738" y="612" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="640">SWA 128</text><rect x="2842" y="612" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="632">CSA r=1</text><text class="chips" x="2914" y="647">Reuse L20</text><rect x="2994" y="612" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="640">MoE</text><rect class="layer" x="2680" y="696" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="723">L24</text>
+  <text class="lbl2" x="2692" y="741">Block 24</text>
+  <rect x="2738" y="706" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="734">SWA 128</text><rect x="2842" y="706" width="144" height="44" rx="6" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/><text class="chip" x="2914" y="726">CSA r=1</text><text class="chips" x="2914" y="741">Index Full</text><rect x="2994" y="706" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="734">MoE</text><rect class="group" x="2668" y="776" width="484" height="256" rx="10"/>
+  <text class="grouplbl" x="2680" y="796">Layers 25–27 · Reuse topk ← L24 · KV ← L20</text>
+  <text class="tiny end" x="3140" y="796">×3</text><rect class="layer" x="2680" y="806" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="833">L25</text>
+  
+  <rect x="2738" y="816" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="844">SWA 128</text><rect x="2842" y="816" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="836">CSA r=1</text><text class="chips" x="2914" y="851">Reuse L24</text><rect x="2994" y="816" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="844">MoE</text><rect class="layer" x="2680" y="882" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="909">L26</text>
+  
+  <rect x="2738" y="892" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="920">SWA 128</text><rect x="2842" y="892" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="912">CSA r=1</text><text class="chips" x="2914" y="927">Reuse L24</text><rect x="2994" y="892" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="920">MoE</text><rect class="layer" x="2680" y="958" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="985">L27</text>
+  
+  <rect x="2738" y="968" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="996">SWA 128</text><rect x="2842" y="968" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="988">CSA r=1</text><text class="chips" x="2914" y="1003">Reuse L24</text><rect x="2994" y="968" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="996">MoE</text><rect class="layer" x="2680" y="1052" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1079">L28</text>
+  <text class="lbl2" x="2692" y="1097">Block 28</text>
+  <rect x="2738" y="1062" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1090">SWA 128</text><rect x="2842" y="1062" width="144" height="44" rx="6" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/><text class="chip" x="2914" y="1082">CSA r=1</text><text class="chips" x="2914" y="1097">Index Full</text><rect x="2994" y="1062" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1090">MoE</text><rect class="group" x="2668" y="1132" width="484" height="256" rx="10"/>
+  <text class="grouplbl" x="2680" y="1152">Layers 29–31 · Reuse topk ← L28 · KV ← L20</text>
+  <text class="tiny end" x="3140" y="1152">×3</text><rect class="layer" x="2680" y="1162" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1189">L29</text>
+  
+  <rect x="2738" y="1172" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1200">SWA 128</text><rect x="2842" y="1172" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1192">CSA r=1</text><text class="chips" x="2914" y="1207">Reuse L28</text><rect x="2994" y="1172" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1200">MoE</text><rect class="layer" x="2680" y="1238" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1265">L30</text>
+  
+  <rect x="2738" y="1248" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1276">SWA 128</text><rect x="2842" y="1248" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1268">CSA r=1</text><text class="chips" x="2914" y="1283">Reuse L28</text><rect x="2994" y="1248" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1276">MoE</text><rect class="layer" x="2680" y="1314" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1341">L31</text>
+  
+  <rect x="2738" y="1324" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1352">SWA 128</text><rect x="2842" y="1324" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1344">CSA r=1</text><text class="chips" x="2914" y="1359">Reuse L28</text><rect x="2994" y="1324" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1352">MoE</text><rect class="layer" x="2680" y="1408" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1435">L32</text>
+  <text class="lbl2" x="2692" y="1453">Block 32</text>
+  <rect x="2738" y="1418" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1446">SWA 128</text><rect x="2842" y="1418" width="144" height="44" rx="6" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/><text class="chip" x="2914" y="1438">CSA r=1</text><text class="chips" x="2914" y="1453">Index Full</text><rect x="2994" y="1418" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1446">MoE</text><rect class="group" x="2668" y="1488" width="484" height="256" rx="10"/>
+  <text class="grouplbl" x="2680" y="1508">Layers 33–35 · Reuse topk ← L32 · KV ← L20</text>
+  <text class="tiny end" x="3140" y="1508">×3</text><rect class="layer" x="2680" y="1518" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1545">L33</text>
+  
+  <rect x="2738" y="1528" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1556">SWA 128</text><rect x="2842" y="1528" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1548">CSA r=1</text><text class="chips" x="2914" y="1563">Reuse L32</text><rect x="2994" y="1528" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1556">MoE</text><rect class="layer" x="2680" y="1594" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1621">L34</text>
+  
+  <rect x="2738" y="1604" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1632">SWA 128</text><rect x="2842" y="1604" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1624">CSA r=1</text><text class="chips" x="2914" y="1639">Reuse L32</text><rect x="2994" y="1604" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1632">MoE</text><rect class="layer" x="2680" y="1670" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1697">L35</text>
+  
+  <rect x="2738" y="1680" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1708">SWA 128</text><rect x="2842" y="1680" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1700">CSA r=1</text><text class="chips" x="2914" y="1715">Reuse L32</text><rect x="2994" y="1680" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1708">MoE</text><rect class="layer" x="2680" y="1764" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1791">L36</text>
+  <text class="lbl2" x="2692" y="1809">Block 36</text>
+  <rect x="2738" y="1774" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1802">SWA 128</text><rect x="2842" y="1774" width="144" height="44" rx="6" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/><text class="chip" x="2914" y="1794">CSA r=1</text><text class="chips" x="2914" y="1809">Index Full</text><rect x="2994" y="1774" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1802">MoE</text><rect class="group" x="2668" y="1844" width="484" height="256" rx="10"/>
+  <text class="grouplbl" x="2680" y="1864">Layers 37–39 · Reuse topk ← L36 · KV ← L20</text>
+  <text class="tiny end" x="3140" y="1864">×3</text><rect class="layer" x="2680" y="1874" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1901">L37</text>
+  
+  <rect x="2738" y="1884" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1912">SWA 128</text><rect x="2842" y="1884" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1904">CSA r=1</text><text class="chips" x="2914" y="1919">Reuse L36</text><rect x="2994" y="1884" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1912">MoE</text><rect class="layer" x="2680" y="1950" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="1977">L38</text>
+  
+  <rect x="2738" y="1960" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="1988">SWA 128</text><rect x="2842" y="1960" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="1980">CSA r=1</text><text class="chips" x="2914" y="1995">Reuse L36</text><rect x="2994" y="1960" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="1988">MoE</text><rect class="layer" x="2680" y="2026" width="460" height="64" rx="8"/>
+  <text class="lbl" x="2692" y="2053">L39</text>
+  
+  <rect x="2738" y="2036" width="96" height="44" rx="6" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="chip" x="2786" y="2064">SWA 128</text><rect x="2842" y="2036" width="144" height="44" rx="6" fill="#E8EDF2" stroke="#9FB0C4" stroke-width="1"/><text class="chip" x="2914" y="2056">CSA r=1</text><text class="chips" x="2914" y="2071">Reuse L36</text><rect x="2994" y="2036" width="64" height="44" rx="6" fill="#EFE0F5" stroke="#B98BC9" stroke-width="1"/><text class="chip" x="3026" y="2064">MoE</text>  <path class="arrow" d="M2660,372 L2680,372"/>
+  <path class="arrow" d="M2660,482 L2680,482"/>
+  <path class="arrow" d="M2660,558 L2680,558"/>
+  <path class="arrow" d="M2660,634 L2680,634"/>
+  <path class="arrow" d="M2660,728 L2680,728"/>
+  <path class="arrow" d="M2660,838 L2680,838"/>
+  <path class="arrow" d="M2660,914 L2680,914"/>
+  <path class="arrow" d="M2660,990 L2680,990"/>
+  <path class="arrow" d="M2660,1084 L2680,1084"/>
+  <path class="arrow" d="M2660,1194 L2680,1194"/>
+  <path class="arrow" d="M2660,1270 L2680,1270"/>
+  <path class="arrow" d="M2660,1346 L2680,1346"/>
+  <path class="arrow" d="M2660,1440 L2680,1440"/>
+  <path class="arrow" d="M2660,1550 L2680,1550"/>
+  <path class="arrow" d="M2660,1626 L2680,1626"/>
+  <path class="arrow" d="M2660,1702 L2680,1702"/>
+  <path class="arrow" d="M2660,1796 L2680,1796"/>
+  <path class="arrow" d="M2660,1906 L2680,1906"/>
+  <path class="arrow" d="M2660,1982 L2680,1982"/>
+  <path class="arrow" d="M2660,2058 L2680,2058"/>
+  <path class="arrow" d="M2910,2100 L2910,2120"/>
+  <rect class="h20" x="2680" y="2120" width="460" height="70" rx="10"/>
+  <text class="lbl" x="2700" y="2150">H40 [N, 4, 5120]</text>
+  <text class="tiny" x="2700" y="2172">layer 39 的输出</text>
+
+  <rect class="cache" x="3280" y="420" width="380" height="1680" rx="10"/>
+  <text class="cachebold" x="3300" y="452">layer 20 发布</text>
+  <text class="cachetxt" x="3300" y="478">ratio = 1 · 压缩 KV 长度 N</text>
+  <text class="cachetxt" x="3300" y="502">KV [B, N, 512] · index k [B, N, 128]</text>
+  <text class="cachetxt" x="3300" y="526">candidates 2048 块 × 8 位置</text>
+  <text class="cachetxt" x="3300" y="550">topk_idxs：20/24/28/32/36 轮流发布</text>
+  <rect x="3310" y="620" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  <rect x="3310" y="642" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  <rect x="3310" y="664" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  <rect x="3310" y="686" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  <rect x="3310" y="708" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  <rect x="3310" y="730" width="320" height="14" rx="4" fill="#D8E8FA" stroke="#B7CFE8" stroke-width="1"/>
+  <text class="tiny" x="3300" y="820">N 行 × 512 维</text>
+  <path class="arrow" d="M3140,372 L3210,372 L3210,450 L3280,450"/>
+  <text class="tiny" x="3148" y="362">write</text>
+  <path class="arrow" d="M3280,558 L3160,558 L3152,558"/>
+  <path class="arrow" d="M3280,728 L3160,728 L3152,728"/>
+  <path class="arrow" d="M3280,914 L3160,914 L3152,914"/>
+  <path class="arrow" d="M3280,1084 L3160,1084 L3152,1084"/>
+  <path class="arrow" d="M3280,1270 L3160,1270 L3152,1270"/>
+  <path class="arrow" d="M3280,1440 L3160,1440 L3152,1440"/>
+  <path class="arrow" d="M3280,1626 L3160,1626 L3152,1626"/>
+  <path class="arrow" d="M3280,1796 L3160,1796 L3152,1796"/>
+  <path class="arrow" d="M3280,1982 L3160,1982 L3152,1982"/>
+  <text class="tiny end" x="3270" y="546">read</text>
+  <text class="tiny end" x="3270" y="716">index k + cand</text>
+  <text class="tiny" x="3280" y="2140">L24/28/32/36 只发布 topk_idxs；压缩 KV / index k 仍用 L20 的。</text>
+
+  <path class="arrowd" d="M1140,2035 L1960,2035 L1960,285 L2680,285"/>
+  <text class="tiny" x="1500" y="2025">H20</text>
+  <text class="h2" x="60" y="2290">Cache 明细（B=batch；形状 / 精度 / 发布者 / 复用者）</text>
+  <text class="tableh" x="80" y="2325">缓存</text>
+  <text class="tableh" x="480" y="2325">形状 / 尺寸</text>
+  <text class="tableh" x="980" y="2325">精度</text>
+  <text class="tableh" x="1300" y="2325">谁写（发布）</text>
+  <text class="tableh" x="1760" y="2325">谁读（复用）</text>
+  <text class="tableh" x="2260" y="2325">存的是什么</text>
+  <line x1="60" y1="2340" x2="3940" y2="2340" stroke="#C9B27A" stroke-width="1"/>
+  <rect x="80" y="2349" width="18" height="18" rx="3" fill="#DFF0DF" stroke="#8FBF8F" stroke-width="1"/><text class="tablec" x="105" y="2360">SWA window KV（每层私有）</text><text class="tablec" x="480" y="2360">[B, 128, 512] / 层</text><text class="tablec" x="980" y="2360">fp8×32（存 bf16）</text><text class="tablec" x="1300" y="2360">每层自己</text><text class="tablec" x="1760" y="2360">每层自己</text><text class="tablec" x="2260" y="2360">1 个 512 维 latent / token（448 NoPE + 64 RoPE）；K=V</text><line x1="60" y1="2375" x2="3940" y2="2375" stroke="#D9D2C3" stroke-width="1"/>
+  <rect x="80" y="2384" width="18" height="18" rx="3" fill="#D8E8FA" stroke="#7FA8D9" stroke-width="1"/><text class="tablec" x="105" y="2395">压缩 KV（ratio=2）</text><text class="tablec" x="480" y="2395">[B, N/2, 512]</text><text class="tablec" x="980" y="2395">fp4×16</text><text class="tablec" x="1300" y="2395">L2 / L8 / L14</text><text class="tablec" x="1760" y="2395">L3–7 / 9–13 / 15–19</text><text class="tablec" x="2260" y="2395">1 latent 代表 2 个 token；K=V（448+64）</text><line x1="60" y1="2410" x2="3940" y2="2410" stroke="#D9D2C3" stroke-width="1"/>
+  <rect x="80" y="2419" width="18" height="18" rx="3" fill="#D8E8FA" stroke="#7FA8D9" stroke-width="1"/><text class="tablec" x="105" y="2430">压缩 KV（ratio=1）</text><text class="tablec" x="480" y="2430">[B, N, 512]</text><text class="tablec" x="980" y="2430">fp4×16</text><text class="tablec" x="1300" y="2430">L20</text><text class="tablec" x="1760" y="2430">L21–39</text><text class="tablec" x="2260" y="2430">1 latent / token；K=V（448+64）</text><line x1="60" y1="2445" x2="3940" y2="2445" stroke="#D9D2C3" stroke-width="1"/>
+  <rect x="80" y="2454" width="18" height="18" rx="3" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/><text class="tablec" x="105" y="2465">Index key cache</text><text class="tablec" x="480" y="2465">[B, N/r, 128]</text><text class="tablec" x="980" y="2465">fp4×32</text><text class="tablec" x="1300" y="2465">L2 / 8 / 14 / 20（owns_k）</text><text class="tablec" x="1760" y="2465">所有 index_source（含 24/28/32/36）</text><text class="tablec" x="2260" y="2465">128 维 index key；只给 indexer 打分，不进 attention</text><line x1="60" y1="2480" x2="3940" y2="2480" stroke="#D9D2C3" stroke-width="1"/>
+  <rect x="80" y="2489" width="18" height="18" rx="3" fill="#D9F0F2" stroke="#6FB5BC" stroke-width="1"/><text class="tablec" x="105" y="2500">topk_idxs</text><text class="tablec" x="480" y="2500">[B, N, ≤512] int32</text><text class="tablec" x="980" y="2500">—</text><text class="tablec" x="1300" y="2500">2/8/14/20/24/28/32/36</text><text class="tablec" x="1760" y="2500">中间 Reuse 层</text><text class="tablec" x="2260" y="2500">压缩位置索引；不是 KV；窗口 128 另算</text><line x1="60" y1="2515" x2="3940" y2="2515" stroke="#D9D2C3" stroke-width="1"/>
+  <rect x="80" y="2524" width="18" height="18" rx="3" fill="#F0EAD8" stroke="#B9A26B" stroke-width="1"/><text class="tablec" x="105" y="2535">Candidate mask</text><text class="tablec" x="480" y="2535">[B, N, N_c] bool</text><text class="tablec" x="980" y="2535">—</text><text class="tablec" x="1300" y="2535">L20</text><text class="tablec" x="1760" y="2535">L24/28/32/36</text><text class="tablec" x="2260" y="2535">按压缩位置展开的 bool mask；2048 块 × 8 位置 = 最多 16384 个候选</text><line x1="60" y1="2550" x2="3940" y2="2550" stroke="#D9D2C3" stroke-width="1"/>
+  <rect x="80" y="2559" width="18" height="18" rx="3" fill="#E4D8F5" stroke="#9B7BC4" stroke-width="1"/><text class="tablec" x="105" y="2570">Engram hash cache</text><text class="tablec" x="480" y="2570">[B, N] int64</text><text class="tablec" x="980" y="2570">—</text><text class="tablec" x="1300" y="2570">—</text><text class="tablec" x="1760" y="2570">—</text><text class="tablec" x="2260" y="2570">压缩 token id；不是 KV（见 Engram 文档）</text><line x1="60" y1="2585" x2="3940" y2="2585" stroke="#D9D2C3" stroke-width="1"/>
+  <text class="tablec2" x="60" y="2610">压缩位置不是单独的 K/V：同一个 512 维 latent 同时当 K 和 V；窗口 KV 也一样。</text>
+  <text class="tablec2" x="60" y="2632">index key 是另一条 128 维支路，只用于打分；每 query 可见 = 窗口 128 + index_topk 512 ≤ 640 个位置。</text>
+  <g id="per-layer-cache">
+    <text x="1088" y="358" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="438" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="518" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="530" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↑</text>
+    <text x="1088" y="542" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N/2×128↑</text>
+    <text x="1088" y="628" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="640" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="704" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="716" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="780" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="792" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="856" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="868" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="932" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="944" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1018" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1030" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↑</text>
+    <text x="1088" y="1042" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N/2×128↑</text>
+    <text x="1088" y="1128" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1140" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1204" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1216" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1280" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1292" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1356" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1368" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1432" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1444" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1518" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1530" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↑</text>
+    <text x="1088" y="1542" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N/2×128↑</text>
+    <text x="1088" y="1628" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1640" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1704" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1716" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1780" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1792" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1856" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1868" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="1088" y="1932" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="1088" y="1944" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N/2×512↳</text>
+    <text x="3088" y="358" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="370" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↑</text>
+    <text x="3088" y="382" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N×128↑</text>
+    <text x="3088" y="394" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">Cand 2048×8</text>
+    <text x="3088" y="468" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="480" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="544" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="556" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="620" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="632" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="714" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="726" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="738" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N×128↳</text>
+    <text x="3088" y="750" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↑</text>
+    <text x="3088" y="824" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="836" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="848" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="900" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="912" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="924" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="976" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="988" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1000" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1070" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1082" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1094" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N×128↳</text>
+    <text x="3088" y="1106" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↑</text>
+    <text x="3088" y="1180" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1192" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1204" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1256" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1268" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1280" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1332" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1344" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1356" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1426" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1438" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1450" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N×128↳</text>
+    <text x="3088" y="1462" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↑</text>
+    <text x="3088" y="1536" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1548" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1560" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1612" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1624" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1636" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1688" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1700" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1712" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1782" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1794" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1806" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2A7F87">I N×128↳</text>
+    <text x="3088" y="1818" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↑</text>
+    <text x="3088" y="1892" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1904" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1916" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="1968" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="1980" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="1992" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+    <text x="3088" y="2044" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#3E7A3E">W 128×512</text>
+    <text x="3088" y="2056" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#2F5F9E">C N×512↳</text>
+    <text x="3088" y="2068" font-size="6.5" font-family="Microsoft YaHei, sans-serif" fill="#8A6A2F">topk↳</text>
+  </g>
+</svg>
