@@ -181,9 +181,10 @@ class Store:
         d = os.path.dirname(os.path.abspath(db_path))
         os.makedirs(d, exist_ok=True)
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30.0)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys=ON")
+        self._conn.execute("PRAGMA busy_timeout=30000")   # 多个评测进程并行写库时等待锁而不是直接报错
         with self._lock:
             self._conn.executescript(SCHEMA)
             self._conn.commit()

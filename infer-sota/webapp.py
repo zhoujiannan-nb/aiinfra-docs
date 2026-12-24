@@ -773,15 +773,63 @@ def api_eval_delete(rid):
     return jsonify({"ok": ok, "error": None if ok else "记录不存在: %s" % rid})
 
 
-def _eval_startup_reconcile():
-    """服务启动时的评测数据自愈（单进程 Web，启动时不可能有任务在跑）。
+def _external_eval_alive():
+    """是否有外部 CLI 评测进程在跑（`cli.py eval ...`）。
 
-    1) 上次进程遗留的 running/cancelling 记录 → 标为 cancelled 并写 finished_at；
+    Web 端自己发起的评测在进程内线程里跑，不会出现在这里；返回 True/False，
+    检测本身失败时返回 None（调用方走文件 mtime 兜底）。
+    """
+    import subprocess
+    try:
+        if os.name == "nt":
+            cmd = ["powershell", "-NoProfile", "-Command",
+                   "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
+                   "ForEach-Object { $_.CommandLine }"]
+        else:
+            cmd = ["ps", "-eo", "args"]
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+        pat = re.compile(r"cli\.py\s+eval\b")
+        for ln in (out.stdout or "").splitlines():
+            if pat.search(ln or ""):
+                return True
+        return False
+    except Exception:
+        return None
+
+
+def _recent_raw_activity(rid, window_s=900):
+    """该 run 的原始轨迹文件最近 window_s 秒内是否还在写（兜底判活）。"""
+    raw_dir = os.path.join(os.path.dirname(os.path.abspath(svc.store.db_path)), "evals", rid)
+    try:
+        newest = 0.0
+        for dp, _dn, fn in os.walk(raw_dir):
+            for f in fn:
+                try:
+                    newest = max(newest, os.path.getmtime(os.path.join(dp, f)))
+                except OSError:
+                    pass
+        return bool(newest) and (time.time() - newest) < window_s
+    except Exception:
+        return False
+
+
+def _eval_startup_reconcile():
+    """服务启动时的评测数据自愈（单进程 Web，启动时不可能有本进程发起的任务在跑）。
+
+    0) 若检测到外部 CLI 评测进程在跑（`cli.py eval ...`），它们对应的 running 记录不能
+       被误标为 cancelled，直接跳过「遗留 running → cancelled」这一步；
+    1) 否则：上次进程遗留的 running/cancelling 记录 → 标为 cancelled 并写 finished_at
+       （检测进程失败时，原始轨迹最近 15 分钟仍在写的 run 也视为在跑，不标）；
     2) 有原始轨迹但逐用例记录缺失的 run → 按 data/evals/<id>/*.jsonl 补建。
     """
+    live = _external_eval_alive()
+    if live is True:
+        print("[eval] 启动自愈：检测到外部 CLI 评测进程在跑，跳过遗留 running 清理")
     n_stale = 0
     for r in svc.store.list_eval_runs(limit=100000):
         if r.get("status") in EVAL_BUSY:
+            if live is True or (live is None and _recent_raw_activity(r.get("id") or "")):
+                continue
             r["status"] = "cancelled"
             r["error"] = r.get("error") or "Web 服务重启，运行被中断（已完成用例已保留）"
             r["finished_at"] = r.get("finished_at") or time.strftime("%Y-%m-%d %H:%M:%S")

@@ -1,16 +1,17 @@
 # -*- coding: utf-8 -*-
-"""公开基准 · JSONSchemaBench（EPFL DLAB，arXiv:2501.10868）：真实世界 JSON Schema 原生合规。
+"""精简评测 · JSONSchemaBench（EPFL DLAB，arXiv:2501.10868）：真实世界 JSON Schema 原生合规 + CoT token 传感器。
 
-- 数据：epfl-dlab/JSONSchemaBench（MIT）test 切分，取 4 个难子集：
-  Github_hard（368）、Github_ultra（50）、Snowplow（121）、Kubernetes（320）。
-  每行只有 `json_schema` 与 `unique_id`（首次使用自动缓存到 data/bench_cache/）。
+- 数据：epfl-dlab/JSONSchemaBench（MIT）test 切分，取 2 个难子集：
+  Github_hard（368 行）、Github_ultra（50 行）；每行只有 `json_schema` 与 `unique_id`
+  （首次使用自动缓存到 data/bench_cache/）。
+  （kubernetes / snowplow / 小号 github_hard 对推理模型实测 100% 通过，无区分度，2026-12-24 精简时去掉。）
 - 题面：把 schema 原文贴进 prompt，要求模型「只输出一个符合该 schema 的 JSON 值」；
   **不使用 response_format / 约束解码**（测的是模型自身的 schema 合规能力，而不是引擎）。
 - 打分：checks.extract_json 抽 JSON → jsonschema 按 `$schema` 选择对应 draft 的 validator 严格校验
   （draft-04/06/07/2019-09/2020-12 都支持）；通过 = 可解析 + 零校验错误；部分分 = 可解析 0.2 + 合规 0.8。
-- 默认抽样 11 题（难子集）：github_ultra 6 / 大号 github_hard 5
-  （kubernetes / snowplow / 小号 github_hard 对本模型实测通过率 100%，无区分度，默认不抽，
-  可用 options.jsonschema_bench.cats 手动加回）。
+- 默认 20 题（github_ultra 10 / 大号 github_hard 10）：全部端通过率都饱和（100%），它的作用是
+  **CoT token 传感器**（题目确定、输出短、延迟低，量化模型在此处 CoT token 膨胀最明显：实测 IQ1_M/API +79%）。
+  旧版 11 题（ultra 6 + hard 5）原样保留为子集（第一轮抽样序列不变），历史 run 可按 case_key 继续配对。
   为控制单题 token，按 schema 字符数过滤候选池：ultra ≤ 60,000 字符（池 17 条，中位 58k），
   github_hard 取 [8,000, 16,000] 字符（大号 schema，池 100+ 条）；
   **候选池排除空对象 `{}` 即可合规的 schema**（真实世界很多 schema 没有 required 字段，
@@ -24,20 +25,20 @@ from .. import bench_data, checks
 
 SEED_MULT = 0x4A53424E  # "JSBN"
 DEFAULT_CATS = {
+    "github_ultra": 10,
+    "github_hard": 10,
+}   # 扩到 20 题（token 传感器：旧版 11 题原样保留为子集，历史 run 可按 case_key 继续配对）
+BASE_CATS = {
     "github_ultra": 6,
     "github_hard": 5,
-}
-CAT_ORDER = ["github_hard", "kubernetes", "snowplow", "github_ultra"]
+}   # 旧版 11 题的抽样序列（原样保留）
+CAT_ORDER = ["github_hard", "github_ultra"]
 PARQUET_NAME = {
     "github_hard": "Github_hard",
     "github_ultra": "Github_ultra",
-    "snowplow": "Snowplow",
-    "kubernetes": "Kubernetes",
 }
 DEFAULT_MAX_SCHEMA_CHARS = {
     "github_hard": 16000,
-    "kubernetes": 16000,
-    "snowplow": 16000,
     "github_ultra": 60000,
 }
 DEFAULT_MIN_SCHEMA_CHARS = {
@@ -117,7 +118,7 @@ def _make_case(uid, raw, schema, cat):
 
 
 def build_cases(seed=0, limit=None, cats=None, max_schema_chars=None, min_schema_chars=None, **opts):
-    rng = random.Random(int(seed) * SEED_MULT + 29)
+    seed = int(seed)
     counts = dict(cats) if cats else dict(DEFAULT_CATS)
     msc = dict(DEFAULT_MAX_SCHEMA_CHARS)
     if isinstance(max_schema_chars, dict):
@@ -125,14 +126,33 @@ def build_cases(seed=0, limit=None, cats=None, max_schema_chars=None, min_schema
     msc_min = dict(DEFAULT_MIN_SCHEMA_CHARS)
     if isinstance(min_schema_chars, dict):
         msc_min.update(min_schema_chars)
-    cases = []
-    for cat in [c for c in CAT_ORDER if c in counts] + [c for c in counts if c not in CAT_ORDER]:
+    order = [c for c in CAT_ORDER if c in counts] + [c for c in counts if c not in CAT_ORDER]
+    pools = {}
+    for cat in order:
         k = int(counts.get(cat) or 0)
         if k <= 0 or cat not in PARQUET_NAME:
             continue
-        pool = _pool(cat, msc.get(cat, 16000), min_chars=msc_min.get(cat, 0))
-        pick = rng.sample(pool, min(k, len(pool))) if pool else []
-        pick.sort(key=lambda x: x[0])
+        pools[cat] = _pool(cat, msc.get(cat, 16000), min_chars=msc_min.get(cat, 0))
+    # 第一轮：旧版抽样序列（rng 种子与旧版一致；要求题量不超过旧版时与原行为完全相同）
+    rng1 = random.Random(seed * SEED_MULT + 29)
+    picked = {}
+    for cat, pool in pools.items():
+        k = int(counts.get(cat) or 0)
+        base_k = min(int(BASE_CATS.get(cat, 0)), k)
+        pick = rng1.sample(pool, min(base_k, len(pool))) if (pool and base_k > 0) else []
+        picked[cat] = list(pick)
+    # 第二轮：从剩余池补足到目标题量（独立 rng，避免改变第一轮旧题的抽样序列）
+    rng2 = random.Random(seed * SEED_MULT + 29 + 1)
+    for cat, pool in pools.items():
+        k = int(counts.get(cat) or 0)
+        need = k - len(picked[cat])
+        if need > 0:
+            have = set(x[0] for x in picked[cat])
+            rest = [x for x in pool if x[0] not in have]
+            picked[cat].extend(rng2.sample(rest, min(need, len(rest))))
+    cases = []
+    for cat in pools:
+        pick = sorted(picked[cat], key=lambda x: x[0])
         for uid, raw, schema in pick:
             cases.append(_make_case(uid, raw, schema, cat))
     if limit:

@@ -60,16 +60,15 @@ infer-sota/
 │   ├── bench_client.py    #   压测客户端（目标机本机运行；TTFT/ITL/速度逐请求记录）
 │   ├── charts.py          #   曲线图（纯 Python SVG：TTFT / prefill / decode 速度）
 │   └── runner.py          #   编排：发现 → 校准+矩阵 → 压测 → 落库
-├── evals/                 # 模型 API 评测包（批量 chat/completions + 程序化打分，无 agent loop）
+├── evals/                 # 模型 API 评测包（批量 chat/completions + 程序化打分）
 │   ├── client.py          #   OpenAI 兼容客户端（记录 usage/延迟/finish_reason；429/5xx 退避重试）
 │   ├── checks.py          #   文本计数 / 约束校验 / JSON 提取与 schema 校验
-│   ├── bench_data.py      #   基准数据登记/下载/缓存（data/bench_cache，gitignored）+ nltk punkt
-│   ├── vendor/            #   上游评分/规则代码（Multi-IF ifeval.py、BFCL ast_checker.py；许可见 vendor/__init__.py）
-│   ├── suites/            #   7 个套件（两层）：第一层 multi_if / longbench_v2 / bfcl / jsonschema_bench；
-│   │                      #   第二层 aime / supergpqa / longctx_synth（detail 见「模型 API 评测」）
+│   ├── bench_data.py      #   基准数据登记/下载/缓存（data/bench_cache，gitignored）
+│   ├── suites/            #   4 个套件：supergpqa / aime / longctx_agg / jsonschema_bench（detail 见「模型 API 评测」）
 │   ├── runner.py          #   编排：建用例 → 并发请求 → 打分 → 落库 + data/evals/<run_id>/*.jsonl
-│   ├── report.py          #   单次运行文本报告 + 两次运行按 case_key 配对对比（McNemar 精确检验）
-│   └── service.py         #   服务层：端点配置同步 / 运行 / 查询 / 对比（CLI 与 Web 共用）
+│   ├── report.py          #   单次运行文本报告 + 两次运行按 case_key 配对对比（McNemar 精确检验；CoT比/截断A/B）
+│   ├── leaderboard.py     #   跨端点横向看板（每端点×套件选代表运行；通过率矩阵 + 效率/成本/稳定性）
+│   └── service.py         #   服务层：端点配置同步 / 运行 / 查询 / 对比 / 看板（CLI 与 Web 共用）
 ├── tests/                 # pytest 单测（全部离线：fake client/session，不请求真实端点）
 ├── cli.py                 # 交互一：命令行交互入口
 ├── webapp.py              # 交互二：本地 Web 控制台
@@ -196,75 +195,66 @@ KV 块共享 + 池容量逐出 / 注意力二次项 / 校准迁移）详见 `doc
 ## 模型 API 评测（evals/）
 
 用于**同模型不同量化版本 / 不同供应商**的横向对比：批量 OpenAI 兼容 `chat/completions` 调用 +
-纯程序化打分（不看 reasoning），不需要 agent loop；固定 harness（**两层 7 个套件共 145 题**，
-`seed` 固定抽样 / 固定题集），支持重复采样（`--repeat`）与按 `case_key` 配对的统计对比。
+纯程序化打分（不看 reasoning），固定 harness：**4 个套件共 172 题**（`seed` 固定抽样 / 固定题集），
+支持重复采样（`--repeat`）、按 `case_key` 配对的统计对比，以及跨端点横向看板 `eval-board`
+（满血自部署 / 经网关的同一满血后端 / 各量化档同一张表）。
 
-评测分两层（`--suite` / Web「评测层」选择器）：
-- **第一层 `open`**（别名 `tier1`/`layer1`，默认）：4 个公开基准 **55 题**，与原默认/指纹完全一致；
-- **第二层 `tier2`**（别名 `layer2`）：AIME 40（固定）+ SuperGPQA 40（按 seed 分层抽样）+ 长上下文合成 10 = **90 题**；
-- **`all`** = 7 套 **145 题**（第一层 + 第二层）。
+> **2026-12-24 精简**：量化对照实验证明原 9 套件 162 题中 5 个套件无区分度或已饱和
+> （`multi_if` 量化 13–14/16 反超满血 13/16 且 token −3%；`bfcl` 15–17/20 混合；`agent_tasks` 六端全对且 token −10%；
+> `longbench_v2` 仅 1–2 题差、token 需 ~1109 题才有功效；`longctx_curve` 的 niah 8k–88k 六端全过、fwe 六端全截断），
+> 已整体砍掉；`longctx_synth` 的 agg 合并为自包含的 `longctx_agg`（8k–48k 分档，去掉 64k 档——本地 131k 上下文放不下）。
+> 保留 4 套件：**SuperGPQA 100（主测：知识十选一，扩到 100 题恢复统计功效）+ AIME 40（数学 + CoT token 传感器）+
+> 长上下文聚合 12（`longctx_agg`，上界 48k）+ JSONSchema 20（通过率饱和但 CoT token 比最灵敏）**。
+> 默认 `DEFAULT_TEMPERATURE = 1.0`（与官方默认一致，旧版为 0.0）。历史 9 套件运行仍留在库中。
 
-| 套件 | 层 | 维度 | 内容 | 打分口径 |
-|---|---|---|---|---|
-| `multi_if` | 1 | C 指令遵循 | **Multi-IF**（Meta，cc-by-nc-2.0 数据 / Apache-2.0 代码）：3 轮累积指令 × 8 种语言（en/fr/es/pt/hi/zh/ru/it），每段最多 3 轮、逐轮带真实上下文让模型保持前面所有轮的约束；默认只从**难子集「3 轮且末轮累积 ≥4 条指令」**（约 1,457/4,501 段，各语种 ≥136 段）按语种各抽 2 段 = 16 段（`per_lang` / `hard` 可调） | 官方 IFEval 规则（vendored `ifeval.py`）逐条校验：strict/loose × prompt/instruction 四指标；**pass = 最后一轮累积指令 strict 全满足**（任一有效轮次 `finish_reason=length` 也判失败），`score` = 各轮 overall 均值 |
-| `longbench_v2` | 1 | D 长文理解 | **LongBench v2**（THUDM，Apache-2.0）：真实长文四选一（single/multi-doc QA、ICL、对话、代码仓库、结构化数据），默认从 short 档（≤8 万字符/题）按 seed 抽 8 题，官方英文 prompt 模板 | 从回复抽选项字母（`The correct answer is (X)` → `answer is/: X` → 末行独立字母 → 唯一 `(X)`），与标准答案一致=pass（二值 EM）；`finish_reason=length` 记截断失败 |
-| `bfcl` | 1 | E 工具调用 | **Berkeley BFCL v4**（Apache-2.0）：multiple 4 / parallel 2 / parallel_multiple 12 / irrelevance 2 = 20 题（**权重偏向最难的 parallel_multiple**；实测 live_multiple 7/7、irrelevance 易过故不占默认名额，可用 `options.bfcl.cats` 加回）；OpenAI `tools` 协议调用，函数名中的 `.` 映射为 `_`（check 内保留映射还原） | 官方 AST checker（vendored）：函数名 + 参数 AST 等价（枚举/类型/必填/多余键），multiple/parallel 按官方语义计数与无序匹配；irrelevance = 不发起任何 `tool_call` 即通过；二值计分；arguments 非合法 JSON/无 tool_call/被截断均不通过 |
-| `jsonschema_bench` | 1 | E JSON schema | **JSONSchemaBench**（EPFL DLAB，MIT）：**Github_ultra 6 + 大号 Github_hard 5 = 11 题**（ultra 为 29k–60k 字符的超难 schema，池 17 条；github_hard 取 8k–16k 字符的大号 schema）；schema 原文贴进 prompt，**不启用 response_format / 约束解码**；kubernetes / snowplow / 小号 hard 实测 100% 通过，默认不占名额（可用 `options.jsonschema_bench.cats` 加回） | `jsonschema` 按 schema `$schema` 自动选 draft 严格校验：可解析 + 零错误=pass；`score` = 可解析 0.2 + 合规 0.8；超时/远程 `$ref` 等校验异常记 `unsupported`；`finish_reason=length` 判失败 |
-| `aime` | 2 | F 数学精确答案 | **AI-MO/aimo-validation-aime**（Apache-2.0）：AIME 2022–2024 六套卷（I/II × 3 年）共 90 题池，**固定抽 40 题**（每套卷 7/7/7/7/6/6，固定种子 `0xA1E24`，与评测 `seed` 无关——题量有限，固定同一批便于逐题对比）；英文 prompt 要求给出推理并把最终整数（0–999）放进 `\boxed{}` | 从回复抽最终整数（`\boxed{}` → `final answer is N / Answer: N` → 末行 `**N**` → 末行整数 → 全文最后独立整数兜底），按整数比较（容忍前导零 `\boxed{004} == 4`）；pass = 抽到且相等且未截断，二值计分（1.0 / 0.0） |
-| `supergpqa` | 2 | F 学科知识十选一 | **M-A-P/SuperGPQA**（ODC-By 1.0）：13 个学科 26,529 题；只保留「恰好 10 个选项、选项互不相同且非空、字母与答案文本一致」的干净题（23,158 题）；按 `seed` **按学科题量比例（最大余数法）分层抽 40 题**（seed=0：Science 15 / Engineering 12 / Medicine 4 / Literature and Arts 2 + 7 个学科各 1）；每题选项顺序按 `(seed, uuid)` 确定性重排并重映射答案字母（消除原始位置偏差）；prompt 要求末行 `Answer: X` | 从回复抽选项字母（`Answer is X` → `Answer: X` → `\boxed{X}` → 末行独立字母 → 末行 `X. …` → 唯一 `(X)`；选项字母须大写，避免 `answer is a fraction` 误抽成 A），与 `check.answer` 精确匹配；pass = 一致且未截断，二值计分（随机猜中率 10%） |
-| `longctx_synth` | 2 | D 长上下文检索/聚合 | **程序化合成 10 条**（无外部数据，内容由 `seed` 确定性生成、`case_key` 固定，换 seed 换内容防背答案），约 4 字符 ≈ 1 token：`niah_multi`×4（16k/32k×2/64k）：4 个项目的 6 位验证码藏在 574–2,284 条同格式 Archive note 中，要求按给定顺序给出 4 个 token；`fwe`×3（16k/32k×2）：约 9k–18k 词文档里按固定词频（目标词 ~3.5/3.0/2.5%，其余 47 个词各 ~1.9%）找词频 top3；`agg`×3（16k/32k×2）：1,100–2,200 行账本导出（12 个相似账号 AC-xxxx），求指定账号全部交易金额（USD）精确合计 | `niah`：按「项目名 → 6 位 token」抽 4 对（容忍加粗/反引号；只回 4 行纯 token 时按题序对齐），**pass = 4 个全对，score = 命中数/4**；`fwe`：抽 `TOP3:` 行里的词表单词（兜底从末尾几行收集），**pass = 顺序全对，score = 按位命中数/3**；`agg`：抽 `Total:` 金额（容忍 `$`/千分位/无逗号），按整数分比较，**pass = 精确到分相等，二值**；三者 `finish_reason=length` 一律判失败（score 归零） |
+评测只有一层（`--suite open|tier1|layer1|all|a,b,c`，默认 `open` = 全部 4 套件 172 题）：
 
-> 评测集 = 第一层 4 个公开基准 16+8+20+11 = **55 题** + 第二层 AIME 40 + SuperGPQA 40 + 长上下文合成 10 = **90 题**，共 **145 题**。
-> 不变式：默认 / `--suite open` / 不传 suite = 第一层 55 题（seed=0 指纹仍为 `aff0c3ccdc795d46`，与旧版一致）；
-> `--suite tier2` = 90 题（seed=0 指纹 `216a417d81d29e2d`）；`--suite all` = 7 套 145 题。
+| 套件 | 维度 | 内容 | 打分口径 |
+|---|---|---|---|
+| `supergpqa` | F 学科知识十选一 | **M-A-P/SuperGPQA**（ODC-By 1.0）：13 个学科 26,529 题，入池 23,158 题；按 `seed` **按学科题量比例（最大余数法）分层抽 100 题**（前 40 题沿用旧版抽样顺序，逐题 prompt_sha 与旧 40 题完全一致，后 60 题从剩余池独立补足）；每题选项顺序按 `(seed, uuid)` 确定性重排并重映射答案字母；prompt 要求末行 `Answer: X` | 从回复抽选项字母（`Answer is X` → `Answer: X` → `\boxed{X}` → 末行独立字母 → 末行 `X. …` → 唯一 `(X)`；选项字母须大写），与 `check.answer` 精确匹配；pass = 一致且未截断，二值计分（随机猜中率 10%） |
+| `aime` | F 数学精确答案 | **AI-MO/aimo-validation-aime**（Apache-2.0）：六套卷 90 题池，**固定抽 40 题**（每套卷 7/7/7/7/6/6，固定种子 `0xA1E24`）；英文 prompt 要求把最终整数（0–999）放进 `\boxed{}`；API 40/40 饱和，角色是 **CoT token 传感器**（量化 +27%） | 抽最终整数（`\boxed{}` → `final answer is N / Answer: N` → 末行 `**N**` → 末行整数 → 全文最后独立整数），按整数比较；pass = 抽到且相等且未截断，二值计分 |
+| `longctx_agg` | D 长上下文聚合 | **程序化合成 12 条**（自包含，内容由 `seed` 确定性生成；约 4 字符 ≈ 1 token）：PLAN = 8k×2 / 16k×2 / 24k×2 / 32k×3 / 48k×3 = 12 题，1,100–2,000 行账本（12 个相似账号 AC-xxxx），求指定账号全部交易金额（USD）精确合计；`case_key` = `lca:agg:<8k…48k>#<idx>`；`MAX_TOKENS = 24576`；最高 48k 档 prompt ≈86k token + 24k 输出仍在 gpu8 131k 内（64k 档 prompt 115k 超限故上限 48k） | 抽 `Total:` 金额（容忍 `$`/千分位/无逗号），按整数分比较，**pass = 精确到分相等，二值**；`finish_reason=length` 判失败 |
+| `jsonschema_bench` | E JSON schema | **JSONSchemaBench**（EPFL DLAB，MIT）：**Github_ultra 10 + Github_hard 10 = 20 题**（ultra 为 29k–60k 字符超难 schema；hard 取 8k–16k 字符 schema；前 11 题沿用旧版 6+5 抽样，后 9 题独立补足）；schema 原文贴进 prompt，**不启用 response_format / 约束解码** | `jsonschema` 按 schema `$schema` 自动选 draft 严格校验：可解析 + 零错误=pass；`score` = 可解析 0.2 + 合规 0.8；`finish_reason=length` 判失败 |
+
+> 评测集 = 4 套 172 题：SuperGPQA 100 + AIME 40 + 长上下文聚合 12 + JSONSchema 20。
+> 不变式：默认 / `--suite open` / `--suite tier1` / `--suite all` 全部 = 172 题（单层，无 tier2/tier3）。
+> 当前口径 seed=0 的 `all` 指纹见 `python cli.py eval <ep> --dry`（新指纹 `9408d8c5796709bc`）。
+> 历史口径（9 套 162 题，`all` 指纹 `f3a035234e71018f`）的旧运行仍留在库中，可按 `case_key` 逐题配对
+> （旧 supergpqa 40 题、旧 jsonschema 11 题是新题集的子集，逐题 prompt_sha 完全一致）；
+> 旧 agg 的 `lcc:`/`lcs:` key 不参与新配对，按内容（seed/tokens/idx）对照。
 >
-> **实测（DeepSeek-V4.1-Flash，seed=0，运行 `E20261222173253320`，指纹 `aff0c3ccdc795d46`，总 344,626 tokens）**：
-> `multi_if` 9/16 **56.2%**、`longbench_v2` 5/8 **62.5%**、`bfcl` 16/20 **80.0%**、`jsonschema_bench` 11/11 **100%**
-> → 合计 41/55 **74.5%**（truncated 4，均为 multi_if 里要求 10 bullets / 20 placeholders 的长输出约束轮）。
-> 选样过程：全池随机抽样时 multi_if 68.8–81.2%、longbench_v2 37.5%（修 max_tokens 前 3/8 截断）→ 62.5%（0 截断）、
-> bfcl 85%、jsonschema_bench 90.9–100%；故默认改为「难子集」抽样（见各套件行内说明）。
-> 对当前模型仍偏易的只有 `jsonschema_bench`（ultra 大 schema 也能一次写对，已饱和）与 `bfcl`（parallel_multiple 12 题仍过 8–9 成）；
-> 量化/更弱模型上这两个会先掉分。若要继续压低，可 `--limit`/`options` 调 cats 或让 LongBench v2 走 medium/long 档（每题 13 万 / 50 万 token，较贵）。
+> **输出预算**（`evals/__init__.py::DEFAULT_MAX_TOKENS` 与各 suite 的 `MAX_TOKENS` 保持一致）：
+> `supergpqa` 16384、`aime` 24576、`longctx_agg` 24576、`jsonschema_bench` 4096 —— 均为推理模型留足 reasoning 预算，
+> 避免把预算截断（`finish_reason=length` 一律判失败，并在 summary.truncated 单列）当成能力差异。
 >
-> **第二层尚未实跑**（只做了离线构建与 dry-run 校验）：真实数据下 `aime` 池 90 题 → 固定 40 题（答案 12–928，其中 8 题答案带前导零如 `021`，37 个不同答案），
-> `supergpqa` 干净池 23,158 题 → seed=0 抽 40 题覆盖 11 个学科，`longctx_synth` 10 条共约 122 万字符（≈30.5 万 prompt tokens）。
-> 首次实跑建议 `python cli.py eval <端点> --suite tier2 --conc 4`（先 `--limit 2` 冒烟）。
+> **实测（DeepSeek-V4.1-Flash 满血后端，经 uaibasic 网关，2026-12-23，旧 9 套件口径）**：见下文「量化对照实验」小节（历史报告已删）。
 
 ### 基准数据、许可与缓存
 
 | 套件 | 上游 | 数据/代码许可 | 数据文件（`data/bench_cache/` 下） |
 |---|---|---|---|
-| `multi_if` | facebookresearch/Multi-IF（arXiv:2410.15553） | 数据 cc-by-nc-2.0（**仅限内部评测，不得商用**）；代码 Apache-2.0 | `multi_if/multiIF_20241018.csv`（7.4MB，4,501 段×3 轮×8 语）；评分规则来自上游 `ifeval.py`（已 vendored） |
-| `longbench_v2` | THUDM/LongBench-v2（arXiv:2412.15204） | Apache-2.0 | `longbench_v2/data.json`（465.5MB，503 题；流式 JSON 解析，首次约 6s） |
-| `bfcl` | ShishirPatil/gorilla · BFCL v4（arXiv:2402.01817） | Apache-2.0 | `bfcl/BFCL_v4_{multiple,parallel,parallel_multiple,live_multiple,irrelevance}.jsonl` + `bfcl/possible_answer/*.jsonl` |
-| `jsonschema_bench` | epfl-dlab/JSONSchemaBench（arXiv:2501.10868） | MIT | `jsonschema_bench/{Github_hard,Github_ultra,Snowplow,Kubernetes}/test-00000-of-00001.parquet` |
+| `jsonschema_bench` | epfl-dlab/JSONSchemaBench（arXiv:2501.10868） | MIT | `jsonschema_bench/{Github_hard,Github_ultra}/test-00000-of-00001.parquet` |
 | `aime` | AI-MO/aimo-validation-aime（AIME 2022–2024 六套卷 90 题，含答案/解析/AoPS 链接） | Apache-2.0 | `aime/aimo-validation-aime.parquet`（0.26MB，90 行；字段 `id/problem/solution/answer/url`） |
 | `supergpqa` | M-A-P/SuperGPQA（arXiv:2410.15027） | ODC-By 1.0 | `supergpqa/SuperGPQA-all.jsonl`（24.0MB，26,529 行；入池 23,158 题） |
-| `longctx_synth` | 无（程序化生成） | — | 无需数据 |
+| `longctx_agg` | 无（程序化生成） | — | 无需数据 |
 
 - 数据**不入版本库**（`data/` 已 gitignore）：首次用到某套件时自动下载到 `data/bench_cache/`（后台日志可见），
-  也可先一次性预取：`python -m evals.bench_data prefetch`（可跟前缀：`prefetch multi_if bfcl`、
+  也可先一次性预取：`python -m evals.bench_data prefetch`（可跟前缀：`prefetch jsonschema_bench aime`、
   `prefetch aime supergpqa`）；`python -m evals.bench_data status` 查看已缓存文件。
-  第二层新增下载：SuperGPQA 约 24MB、AIME 约 0.3MB；`longctx_synth` 纯程序化、不下载。
+  `longctx_agg` 纯程序化、不下载。旧的 `multi_if/longbench_v2/bfcl/nltk_data` 缓存目录已不再使用（可删）。
 - 环境变量：`INFER_SOTA_BENCH_CACHE=<目录>` 覆盖缓存根目录（单测用 tmp 目录 + 小 fixture，全程离线）；
   `INFER_SOTA_OFFLINE=1` 时缺数据直接报错、不联网。
-- `multi_if` 需要 `nltk` 的 `punkt/punkt_tab`（校验句数/词数）：由 `bench_data.ensure_nltk()` 下载 zip 解压到
-  `<缓存>/nltk_data/`，不写系统目录、不依赖 `nltk.download()`（后者在当前环境被安全策略拦截）。
-- 其他考虑过但本轮未接入：IFEval 单列（已饱和）、InFoBench / MT-Bench / ToolBench / τ-bench（需 LLM judge 或环境交互）、
-  BFCL `multi_turn_*` / `memory_*` / `web_search_*`（需执行环境）、RULER / LIFBench / MultiChallenge（需额外改造）。
+- 其他考虑过但本轮未接入：BFCL / Multi-IF / LongBench v2 / Agent 任务 / 长上下文 niah、fwe（实验结果无区分度或饱和，2026-12-24 已移除）；
   第二层选源时考虑过但未采用：`di-zhang-fdu/AIME_1983_2024`（CSV 仅 933 行且 2024 缺 AIME I、含 `'080 or 081 (both were accepted)'` 这类歧义答案）、
   SuperGPQA 的 4 选/9 选等非 10 选项题（约 3,371 题，含重复选项或选项可辨析度差，统一不入池）；AIME 2025+ 暂无稳定公开验收集。
-- 成本：`longbench_v2` 8 题约 53 万 prompt 字符（≈13 万 token）；`jsonschema_bench` 11 题约 9.5 万字符（≈2.5 万 token）；
-  `multi_if` 16 段×3 轮、`bfcl` 20 题都是短请求；实际一轮 55 题约 21 万 prompt + 13 万 completion tokens（其中 reasoning 约 11 万）、
-  并发 4 约 9 分钟。建议先 `--limit 4` 小规模控预算。
-  **第二层**：`aime` 40 题 prompt 仅约 2 万字符（≈0.5 万 token）但输出预算 16,384/题（要逐步演算）；
-  `supergpqa` 40 题约 3 万字符（≈0.8 万 token）；`longctx_synth` 10 条约 122 万字符（≈30.5 万 prompt token：16k×3 + 32k×6 + 64k×1）；
-  合计 **约 45–75 万 tokens**（prompt ≈32 万 + completion 约 15–40 万，随推理长度浮动）、并发 4 约 **20–40 分钟**；
-  `--suite all` 145 题约 **70–110 万 tokens、25–50 分钟**。
-- 默认 `max_tokens` 给推理模型留了 reasoning 预算：`multi_if` 8192、`longbench_v2` 4096、`bfcl` 1024、
-  `jsonschema_bench` 4096、`aime` 16384、`supergpqa` 8192、`longctx_synth` 4096（实测 4096→截断 multi_if 4/16 段、
-  512→截断 longbench_v2 3/8 题、2048→截断 github_ultra；截断一律记失败并在 summary.truncated 单列，
-  避免把输出预算当成能力差异）。
+- 成本估算（172 题一轮）：`supergpqa` 100 题 prompt ≈8 万字符（≈2 万 token）+ 输出 16,384 预算/题；
+  `aime` 40 题 prompt ≈2 万字符、输出 24,576 预算/题；`longctx_agg` 12 题 ≈120 万 prompt 字符（≈30 万 token）；
+  `jsonschema_bench` 20 题 ≈20 万字符（≈5 万 prompt token）；合计 **约 130–220 万 tokens**（prompt ≈37 万 + completion 约 100–180 万，
+  随推理长度浮动）、API/满血并发 4 约 35–50 分钟、本地 gpu8 并发 4 约 **2–2.5 小时**（172 题）。
+  建议先 `--limit 4` 小规模控预算。
+- 默认 `max_tokens` 给推理模型留了 reasoning 预算：`supergpqa` 16384、`aime` 24576、`longctx_agg` 24576、`jsonschema_bench` 4096
+  （历史实测：4096→截断 github_ultra、8192→supergpqa 5/40 与 aime 1/40 截断、4096→longctx 6/10 截断；
+  截断一律记失败并在 summary.truncated 单列，避免把输出预算当成能力差异）。
 
 ### 配置端点（`config/endpoints.json`，已 gitignore）
 
@@ -288,51 +278,51 @@ python cli.py eval-endpoint-del my-dsv4
 ### 运行与查看
 
 ```powershell
-python cli.py eval my-dsv4 --dry                                   # 只打印数据集计划与指纹（默认 = 第一层 4 个公开基准 55 题），不请求端点
+python cli.py eval my-dsv4 --dry                                   # 只打印数据集计划与指纹（默认 = 4 套件 172 题），不请求端点
 python cli.py eval my-dsv4 --limit 4 --seed 0 --conc 4             # 每套只取前 4 题，控预算
-python cli.py eval my-dsv4 --suite tier2 --dry                     # 第二层 90 题（AIME 40 + SuperGPQA 40 + 长上下文合成 10）
-python cli.py eval my-dsv4 --suite tier2 --limit 2 --conc 4        # 第二层冒烟（每套前 2 题）
-python cli.py eval my-dsv4 --suite all --limit 10 --seed 0 --conc 4 # all = 7 套 145 题（第一层 + 第二层）
-python cli.py eval my-dsv4 --suite multi_if,longbench_v2 --limit 4  # 只跑指定套件小样本
+python cli.py eval my-dsv4 --suite supergpqa --dry                 # 单套件（SuperGPQA 100 题）
 python cli.py eval my-dsv4 --suite aime --dry                      # 只跑固定 40 题 AIME
+python cli.py eval my-dsv4 --suite longctx_agg --conc 2 --timeout 900   # 长上下文聚合 12 题（8k–48k）
+python cli.py eval my-dsv4 --suite supergpqa,aime --limit 4        # 只跑指定套件小样本
+python cli.py eval --resume <runID> --conc 4                       # 续跑被中断/被杀的运行：只补跑缺失 case_key，合并重算 summary
 python cli.py eval-list                                            # 历史运行
-python cli.py eval-show <runID>                                    # 汇总表（各套件通过率/平均分/错误/不支持/截断/tokens/推理 tokens/均延迟）
+python cli.py eval-show <runID>                                    # 汇总表（通过率/错误/截断/tokens/推理 tok/推理%/CoT 中位/CoT 均/均延迟）
 python cli.py eval-show <runID> --failures --max-failures 30       # 列出未通过用例及失败原因/回答片段
-python cli.py eval-compare <runA> <runB>                           # 配对对比（A 基线，B 对照）
-python cli.py eval-repair [runID]                                  # 按 data/evals/<id>/*.jsonl 补建缺失的逐用例落库记录（不传 runID = 全量扫描）
+python cli.py eval-compare <runA> <runB>                           # 配对对比（A 基线，B 对照；含 CoT比、推理%A/B、CoT中位与 截断A/B）
+python cli.py eval-board                                           # 横向对比看板：所有端点 × 4 套件（通过率矩阵 + 效率/成本/稳定性 + 各套件 CoT 中位）
+python cli.py eval-board -e gpu88-dsv41-full,uaibasic-dsv41-262k,strata-iq1m -s supergpqa,aime
+python cli.py eval-board --json                                    # 结构化输出（供报告/二次分析）
+python cli.py eval-repair [runID]                                  # 按 data/evals/<id>/*.jsonl 补建缺失的逐用例落库记录
 python cli.py eval-del <runID>
 ```
 
-常用选项：`--suite open|tier1|tier2|all|a,b,c`（默认 `open` = 第一层 55 题；`tier2` = 第二层 90 题；`all` = 145 题；
-也可写套件名或分组名逗号混写）、`--limit N`、`--repeat R`（重复采样，case_key 记 `#r1/#r2…`）、
-`--seed S`、`--conc 4`、`--timeout 600`、`--temperature 0`。
+常用选项：`--suite open|tier1|layer1|all|a,b,c`（默认 `open` = 全部 4 套件 172 题；也可写套件名逗号混写）、
+`--limit N`、`--repeat R`（重复采样，case_key 记 `#r1/#r2…`）、`--seed S`、`--conc 4`、`--timeout 600`、
+`--temperature 1.0`（默认 1.0，与官方默认一致）。
 （eval 子命令的参数直接透传，可任意顺序书写；交互模式下同样可用。）
 
 Web 控制台「模型评测」标签页（参数除并发数外全走默认，页面只保留操作与测试类型文案）：
 1. **评测端点**：已配置的供应商/端点以卡片展示（单击选中）；新增/编辑走**弹窗表单**；
    「测试连通」先试 `GET /v1/models`，网关不开放 `/models`（404/500/非 JSON）时自动退回一次极短的
    chat 探测（与评测实际走的 `/v1/chat/completions` 一致），所以「能评测但 /models 不通」不会被误判。
-2. **评测配置**：顶部**评测层选择器**（第一层 · 公开基准 55 题 / 第二层 · 数学·知识·长上下文 90 题 / 全部 145 题，
-   记住上次选择到 `localStorage`），下方是当前层的套件卡片（短名 + 套件 code + 来源标签 + 题量 + ≤50 字说明；
-   第一层卡片青色边框、第二层卡片青色标签区分），再下方「并发数」输入（1–32，默认 4，记住上次取值）+
-   「开始评测」+「中断评测」按钮。点「开始评测」的确认弹窗会按当前层显示套件数 / 总题数 / tokens 与耗时估算，
-   POST 的 `suites` 即当前层的 spec（`open` / `tier2` / `all`）。
+2. **评测配置**：单层「精简评测 · 4 套件 172 题」（SuperGPQA 100 / AIME 40 / 长上下文聚合 12 / JSONSchema 20），
+   套件卡片（短名 + 套件 code + 来源标签 + 题量 + 说明），下方「并发数」输入（1–32，默认 4，记住上次取值）+
+   「开始评测」+「中断评测」按钮。点「开始评测」的确认弹窗显示套件数 / 总题数 / tokens（130–220 万）与耗时估算（API 35–160 分钟）。
    - **并发数**：同时在途的请求上限（有界调度，完成一个才补发下一个），越大越快但更易触发限流/超时。
    - **中断**：运行中可随时点「中断评测」→ 状态 `cancelling`：停止调度新用例，等在途请求返回后照常
      打分落库再收尾；`summary` 记 `cancelled / planned_cases / completed_cases`，run 状态为
-     `cancelled`、`error` 写「已中断：完成 X/Y 题」；已落库的用例与 tokens 保留（`cancelling` 期间
-     不能启动新评测或删除该运行；若中断请求到达时全部用例已完成，按完整 `ok` 记录）。刷新页面会
-     自动续上运行中任务的轮询与「中断评测」按钮。
+     `cancelled`、`error` 写「已中断：完成 X/Y 题」；已落库的用例与 tokens 保留。
    - **自愈**：运行记录若在评测进行中被删（外键落库失败），runner 会自动重建 run 行并继续逐用例落库；
      服务启动时会把上次进程遗留的 `running/cancelling` 记录标为 `cancelled`，并按原始轨迹
      `data/evals/<id>/*.jsonl` 补建缺失的逐用例记录；`GET /api/eval/<rid>` 发现无用例记录时也会按需补建。
-3. **评测历史 + 对比**（同一卡片）：搜索框（ID/端点/模型/套件/通过率/指纹…）+ 每页 5/10/15/20/50 条分页
-   + 勾选批量删除；每行 A/B 单选（互斥）→ 筛选栏「开始对比」把配对结果渲染在表格下方；行内可看
-   单次报告/明细/删除（运行中的记录不允许删除，需先中断）。
+     若启动时检测到外部 CLI 评测进程（`cli.py eval ...`）仍在跑，则跳过「遗留 running → cancelled」这一步
+     （检测本身失败时，原始轨迹最近 15 分钟内有写入的 run 同样视为在跑），避免把在跑的 run 误标为取消。
+3. **评测历史 + 对比**（同一卡片）：搜索框 + 每页 5/10/15/20/50 条分页 + 勾选批量删除；每行 A/B 单选（互斥）→
+   筛选栏「开始对比」把配对结果渲染在表格下方；行内可看单次报告/明细/删除（运行中的记录不允许删除，需先中断）。
 
-API：`GET /api/eval`（返回 `suites`（7 项，含 `tier` / `tag`）、`tiers`（3 项：`open` / `tier2` / `all`，各带 `label/desc/suites`））、
+API：`GET /api/eval`（返回 `suites`（4 项，均 `tier=tier1`）、`tiers`（1 项：`open`，带 `label/desc/suites`））、
 `GET/POST /api/eval/endpoints`、`POST /api/eval/endpoints/delete|test`、
-`POST /api/eval/dry|run`（body 可带 `conc`，1–32 整数，缺省 4；`suites` 可为 `open`/`tier2`/`all`/逗号列表）、`GET /api/eval/jobs`、
+`POST /api/eval/dry|run`（body 可带 `conc`，1–32 整数，缺省 4；`suites` 可为 `open`/`all`/逗号列表）、`GET /api/eval/jobs`、
 `POST /api/eval/jobs/<tag>/cancel`、`GET /api/eval/<rid>`、`POST /api/eval/<rid>/delete`、
 `GET /api/eval/compare?a=&b=`。
 
@@ -345,19 +335,135 @@ API：`GET /api/eval`（返回 `suites`（7 项，含 `tier` / `tag`）、`tiers
   `request/check/meta` + `seed` + `repeat` 的 sha256 前 16 位；同 seed/limit/repeat/选项 → 同指纹。
   题面也参与哈希：任何 prompt 改动都会换指纹，不会把「题干改过」的两次运行静默当成同一套题。
 - `eval-compare` 按 `case_key` 配对，并校验两边落库的 `check` 与题面摘要 `prompt_sha` 一致
-  （不一致 → 分别记入 `check_mismatch` / `prompt_mismatch` 并排除配对；早期无 `prompt_sha` 的记录退回只比 `check`）；
-  指纹/seed 不同、有排除项或 `repeat>1` 时给出 `⚠` 警告，未配对用例不计入统计。
+  （不一致 → 分别记入 `check_mismatch` / `prompt_mismatch` 并排除配对）；指纹/seed 不同、有排除项或 `repeat>1` 时给出 `⚠` 警告。
 - 输出：配对数、A/B 通过率与 `Δ(B-A)`、A 独胜 / B 独胜 / 同过 / 同败、一致率、
   **McNemar 精确二项检验双侧 p**、平均部分分差、同题 token 比与延迟比的中位数（>1 表示 A 更耗 token / 更慢）、
-  以及两个运行在各套件上的总 tokens / 推理 tokens / 平均延迟。
+  **CoT比**（同题 reasoning_tokens 思考 token 的中位比 A/B）与 **推理%A/B**（推理 token 占 completion 的比例）；
+  每套件与合计另有一行「思考长度」：**CoT 中位 / 均值**（逐题 reasoning_tokens 的中位数/均值）、**总CoT比**（配对题推理 token 合计 A/B）与
+  **截断A/B**（`finish_reason=length` 题数）；以及两个运行在各套件上的总 tokens / 推理 tokens / 平均延迟。
+- 单次运行 summary（`eval_runs.summary.suites[*]` 与 `totals`）新增思考长度字段：
+  `cot_cases`（拿到 usage 的题数）、`reasoning_median`、`reasoning_mean`、`completion_median`、`completion_mean`、
+  `reasoning_share`（reasoning_tokens/completion_tokens）、`truncated_rate`；套件级另有 `reasoning_per_case`
+  （逐题 reasoning_tokens 数组，供看板合并多套件算总体中位）。`eval-show` / Web 概览与对比 / `eval-board`
+  都会展示 CoT 中位、CoT 均、推理占比与 CoT 比（旧 run 无这些字段时用合计值兜底，中位显示 `-`）。
 - 成本：端点填了 `price_in/price_out` 时，summary 与报告给出估算成本（元）；未填则不估算。
-- 预算友好：`--limit` 可先小规模冒烟/控预算，再视需要跑全量（第一层 55 题 / 第二层 90 题 / 全量 145 题）；
+- 预算友好：`--limit` 可先小规模冒烟/控预算，再视需要跑全量（默认即全量 172 题）；
   长上下文类题目的 prompt 不写进 `data/evals/<id>/*.jsonl`（超过 `RAW_INCLUDE_PROMPT_MAX_CHARS = 12000` 字符只保留
   `prompt_sha` 与 `prompt_chars`，避免单条轨迹膨胀到几十 MB），完整题面可用 `--dry` 复现（同 seed 同内容）。
 
+### 量化对照实验（历史口径：9 套件 162 题；2026-12-24 修订：**主口径 = 官方默认 temperature 1.0**，4 套件 172 题）
+
+> **2026-12-24 精简后的新口径（4 套件 172 题）**：`supergpqa,aime,longctx_agg,jsonschema_bench`，
+> `temperature=1`、`seed=0`，指纹 `9408d8c5796709bc`；三端已重跑完（0 error）：gpu88 满血 `E20261224094705894` 150/172=87.2%、
+> uaibasic 网关 `E20261224094705847` 142/172=82.6%、IQ1_M `E20261224094705861` 134/172=77.9%（截断 2/5/9，completion 484k/558k/700k，
+> 推理占比 94%/95%/96%）。**2026-12-24 核实：`uaibasic-dsv41-262k` 就是 gpu88 的 `vllm-ds41-prod`**（ubasic.yuanshi-sec.com 网关 nginx →
+> 出口 115.231.147.210 → gpu88:9007，system_fingerprint 同为 `vllm-0.35.0-tp8-ep-f727cc5a`，网关请求在 gpu88 访问日志可见；网关自报上限
+> 262144 vs 后端 278528）——两个"满血参照"是同一后端，172 题结论一致 162/172（5.8% 翻转率），API 低 4.7pp（1:9，p=0.02）是同后端
+> t=1.0 采样噪声，不是模型差。合并两次满血 run（任一过算满血过）：满血 151/172 vs IQ1_M 134/172，独有 0:17，McNemar p≈1.5e-5；
+> SuperGPQA 79 vs 67（0:12，p=0.0005）。IQ1_M 典型题 CoT 中位 ×1.8（supergpqa）/×2.3（jsonschema）/×1.2（aime）；截断 9 vs 2（p=0.061）；
+> 失败形态 = 跑飞截断（aime:2022-I-14 撞 24k 上限）、偷懒跳跃（lca:agg:24k#1 只花 1.4k tok 算错）、schema 多写字段（jsb:github_hard:o81652）。
+> IQ1_S/IQ2 未在新 172 题口径重跑。以下 102 题与 85 题表均为**旧 9 套件口径**的历史记录，保留作对照。
+
+同一框架、102 题同一 `case_key` 口径，**官方文档（api-docs.deepseek.com `parameter_settings`，"The default value of temperature is 1.0."）规定的 `temperature=1.0`** 为主口径，`temperature=0` greedy 仅作参照。满血后端（经 uaibasic 网关
+`uaibasic-dsv41-262k`，262k；直连 gpu88 `gpu88-dsv41-full`，278k；2026-12-24 核实二者是同一后端 `vllm-ds41-prod`）与 Strata 0.2.40 本地原生部署的三个 GSQ-RCO 量化版本（9007 端口，131k 上下文，
+`--parallel 2 --drafting auto`）对照。102 题 = tier1 55（multi_if 16 / longbench_v2 8 / bfcl 20 / jsonschema_bench 11）+ aime 10 + supergpqa 10 + longctx_synth 10 + agent_tasks 9 + longctx_curve 8。
+（以下 85 题表为 2026-12-23 旧口径，保留作对照：）
+
+| 端点 | tier1（55） | tier2 子集（20） | longctx（10） | 同 85 题 | 85 题墙钟 | 截断 | 本地电耗 |
+|---|---|---|---|---|---|---|---|
+| 满血 API · temp=0（全量 145 题） | 39/55 | 17/20 | 7/10 | 63/85 | 折算 ~1026 s | 11/145 | — |
+| 满血 API · temp=1.0（全量 145 题） | 46/55 | 18/20 | 7/10 | 71/85 | 折算 ~827 s | 4/145 | — |
+| Strata IQ1_S 1.50 bpw | 42/55 | 16/20 | 7/10 | 65/85 | 2483 s | 10/85 | 0.605 kWh |
+| Strata IQ1_M 1.75 bpw | 44/55 | 16/20 | 6/10 | 66/85 | 2854 s | 9/85 | 0.706 kWh |
+| Strata IQ2_XXS 2.00 bpw | 40/55 | 16/20 | 7/10 | 63/85 | 2738 s | 10/85 | 0.665 kWh |
+
+要点：AIME 子集三档全对、长上下文 7/10 与满血持平、BFCL/JSON Schema 基本持平；差距集中在 multi_if（长约束指令遵循，
+量化 43.8–75% vs 满血 temp=1.0 81.2%）与 supergpqa（60% vs 77.5%），且量化截断率 ~10–12% vs 满血 t1 2.8%；
+**满血 API 在 temp=0 下 multi_if 会 greedy 退化**（6/16，6 段截断），对比满血应以 temp=1.0 为准。三档中 IQ1_M 最接近满血
+（vs t1 p=0.0625），IQ1_S 最省，IQ2_XXS 并未更强且显存占 162.5/192 GiB。API 端点 price 为 null → 不估算元成本，
+只保留 token 用量与延迟。
+
+**2026-12-24 扩展**（报告 §0.1、§1.6、§2.2、§3.4–3.6、§4.5、§6）：
+
+- **gpu88 满血自部署核查**：`115.231.162.179`（8×RTX 4090 48GB）的容器 `vllm-ds41-prod` 加载的是
+  `DeepSeek-V4.1-Flash-1214` **原始混合精度 checkpoint**（476 GB / 48 safetensors，fp8 32×32 + `expert_dtype: fp4`），
+  **不是社区低比特量化**；但部署 `--max-model-len 278528`（278K，非原生 1M）。9007 无 API key、有外部流量，
+  评测全程 `conc=2` 经隧道 `-L 9018:127.0.0.1:9007 gpu88` 接入、**未重启容器**（端点 `gpu88-dsv41-full`）。
+- **t=1.0 主口径 · 102 题同口径结果**（2026-12-24 重测全部端点；gpu88 `conc=2`，量化 `conc=4`，`seed=0`）：
+
+| 端点 | 102 题 t=1.0 | 截断 | completion tokens（token 口径主指标） | 均单题耗时 s（部署吞吐，非能力） | 备注 |
+|---|---|---|---|---|---|
+| 满血 API | **87/102 (85.3%)** | 5 (4.9%) | 282,450 | 35.7（折算 77.6 tok/s） | 262k 上下文 |
+| IQ1_M 1.75 bpw | **86/102 (84.3%)** | 7 (6.9%) | 311,199 (+10.2%) | 121.0（折算 25.2 tok/s） | 131k 上下文 |
+| gpu88 满血（自部署） | 83/102 (81.4%) | 6 (5.9%) | 293,624 (+4.0%) | 30.8（折算 93.5 tok/s） | 278k 上下文 |
+| IQ1_S 1.50 bpw | 83/102 (81.4%) | 8 (7.8%) | 291,790 (+3.3%) | 120.4（折算 23.8 tok/s） | 131k 上下文 |
+| IQ2_XXS 2.00 bpw | 81/102 (79.4%) | 8 (7.8%) | 312,368 (+10.6%) | 120.3（折算 25.5 tok/s） | 131k 上下文 |
+
+  **参数口径（思考强度一致，详报告 §2.2）**：五端统一 `temperature=1.0`、每套件 `max_tokens` 是套件常量五端同值
+  （multi_if 8192 / longbench 4096 / bfcl 2048 / jsonschema 4096 / aime 24576 / supergpqa 16384 / longctx_synth 16384 /
+  longctx_curve 12288 / agent 每步 4096；端点级 max_tokens 差异不生效）、**不传 `reasoning_effort`/`thinking`**（走服务端默认完整思考）；
+  实测 reasoning tokens 占 completion：API 88.1% / gpu88 88.1% / IQ1_S 88.9% / IQ1_M 88.5% / IQ2 89.5%。
+  **成本比 token 不比墙钟**：均单题耗时边上的"折算 tok/s"= completion 合计 ÷ (102×均耗时)，量化 23.8–25.5 vs API 77.6 / gpu88 93.5 tok/s
+  → 时间 3.4–3.9× 是本地 8×4090 吞吐差，不是量化多花了 token（token 只多 3.3–10.6%）。
+
+  McNemar（同题配对）：API vs IQ1_M 3:2 **p=1.00**、vs IQ1_S 7:3 p=0.34、vs IQ2_XXS 7:1 p=0.07、vs gpu88 5:1 p=0.22；
+  check 级通过率 API 89.54% / gpu88 88.34% / IQ1_S 87.50% / IQ1_M 88.99% / IQ2_XXS 86.59%。分套件差距集中在
+  **supergpqa（量化 6–7/10 vs 满血 8/10）、longctx_synth（IQ1_S 6/10 vs 7/10）、aime（IQ1_S/IQ2 9/10 vs 10/10）与截断率**；
+  IQ1_M 在 multi_if 14/16 反超 API 13/16，IQ1_S 在 BFCL 17/20、longctx_curve 7/8 反超。→ **静态单轮套件上差 1–6 题、统计不显著，但差距是真实存在的（截断、知识、长输出收尾）**。
+- **dsh（DeepSeek Harness）长程编码实战 — 约 1 小时级任务，差距被放大**（`@deepseek-ai/dsh` 0.3.0-rc.4 headless，Node 24，
+  `--permission-mode workspace-write --approval-policy never`，预算 3600 s，每端 1 次，任务=从零实现 MiniRedis（SPEC 27 KB）+ 同一套 **201 项隐藏验收**）：
+
+| 端点 | 验收 | 步数 | 工具调用 | 输出 tokens | 总处理 tokens | 单步最大输出 | 收尾 |
+|---|---|---|---|---|---|---|---|
+| 满血 API | **201/201 (100%)** | 43 | 44 | 176,829 | 6.30M（输入 6.12M※ + 输出） | 69,675 | `completed` |
+| IQ1_M | **201/201 (100%)** | 36 | 38 | 188,451 (+6.6%) | 3.14M（新输入 0.16M + 缓存 2.80M + 输出） | 86,302 | `max-tokens`（131,064 撞上限） |
+| IQ2_XXS | 181/201 (90.0%) | 7 | 7 | 114,679 | 0.65M | 64,603 | `max-tokens`（AOF 重放崩溃 + 事务校验 bug 未修） |
+| IQ1_S | **0/201 (0%)** | 6 | 7 | 114,780 | 0.45M | **101,855** | `max-tokens`（`server.py` 未写出） |
+
+  ※ API 侧代理不上报 cached tokens（cacheRead=0），6.12M 全记作新输入；"总处理"口径不受影响。**跨端可比的模型侧成本 = 输出 tokens 列**（IQ1_M 只多 6.6%；IQ2/IQ1_S 少是因为 6–7 步被终止没干完）。
+  墙钟/吞吐（部署侧，仅参考）：API 1,531 s / 115.5 输出 tok·s⁻¹；IQ1_M 2,329 s / 80.9；IQ2_XXS 1,272 s / 90.2；IQ1_S 1,413 s / 81.2。
+  IQ1_M 墙钟 1.52× ≈ 输出 token 1.07× × 吞吐倒数 1.43×（115.5/80.9）→ **慢在吞吐，不是想得久**。
+  **四端 provider 配置同模板、请求同形**：抓包证实 dsh 只发 `max_completion_tokens=128000`（无 `reasoning_effort`/`thinking`/`temperature`），thinking 字符占比 99.4–100%（详见报告 §2.2、`data/analysis_2026-12-24/probe_summary.txt`）。
+
+  结论：**131K 上下文 + 量化单步超长思考（65k–102k）= 长程任务撞限**；IQ1_M 质量够用（201/201、输出 token +6.6%、总处理 3.14M 比 API 更低）但靠自动压缩 + 压线交卷，IQ2_XXS 差 10%，IQ1_S 完全不可用。
+  gpu88 未跑 dsh（生产容器、无 Node/dsh 环境，全程未改动）。
+- **第三层 + 102 题 t=0 参照口径结果**（`temp=0`、`conc=2`、`seed=0`；API t=1.0 行为参考口径）：
+
+| 端点 | agent_tasks（9） | 平均步数 / 工具调用 | 每通过 1 题 token | longctx_curve（8） | 102 题同口径合计 |
+|---|---|---|---|---|---|
+| gpu88 满血（自部署） | 9/9 | 5.56 / 7.89 | 8,435 | 6/8 | 85/102 (83.3%) |
+| 满血 API · t=0 | 9/9 | 5.67 / 8.00 | 8,808 | 6/8 | 78/102 (76.5%) |
+| 满血 API · t=1.0（参考） | 9/9 | 5.44 / 7.56 | 8,386 | 7/8 | 87/102 (85.3%) |
+| IQ1_S 1.50 bpw | 9/9 | 4.78 / 6.11 | 7,361 | 7/8 | 81/102 (79.4%) |
+| IQ1_M 1.75 bpw | 9/9 | 4.67 / 6.22 | 6,830 | 6/8 | 81/102 (79.4%) |
+| IQ2_XXS 2.00 bpw | 9/9 | 4.78 / 6.33 | 6,764 | 6/8 | 78/102 (76.5%) |
+
+> 102 题 = tier1 55 + aime 10 + supergpqa 10 + longctx_synth 10 + agent_tasks 9 + longctx_curve 8；gpu88 满血补跑了
+> tier1 `E20261224002817445`、tier2 子集 `E20261224004128986`、longctx_synth `E20261224004658793`、agent_tasks
+> `E20261224001131938`、longctx_curve `E20261224001911488`，使六端 `case_key` 完全对齐（无缺题、102 题可逐题配对）。
+> `eval-board` 看板合计：`gpu88-dsv41-full 85/102`、`strata-iq1s 81/102`、`strata-iq1m 81/102`、`strata-iq2xxs 78/102`、
+> `uaibasic-dsv41-262k 140/162`（API 行 tier2 为全量 40 题，合计题量不同不可直接比，需按 `case_key` 对齐）。
+
+要点（t=0 参照口径）：
+- **Agent 9 题六端全对**；量化**步数更少**（4.67–4.78 vs 5.44–5.67，约 −15%）、工具调用更少（6.11–6.33 vs 7.56–8.00）、
+  每通过 1 题 token 少 17%–23%（6,764–7,361 vs 8,386–8,808）→「量化更啰嗦、步数更多」的假设在成功样本上**不成立**；
+  但量化推理 token 占比并不低（IQ1_S 44.5% vs 满血 32–43%），且题目有天花板效应（六端全对，未测出更难 agent 任务的短板）。
+- **长上下文**：`niah_multi` 8k→88k（prompt 至 96,747 tokens）六端全部 5/5、无退化；`agg` 32k 仅 IQ1_S 过（914 tokens）、
+  64k 仅 API t1 过（1,556 tokens），其余 12,288 截断 → 卡点是长账本聚合的终止/预算而非召回或量化；gpu88 在
+  `longctx_synth` 的 16,384 预算下 `agg` 3/3 全过。
+- **102 题同题配对 McNemar**：API t1 vs IQ1_M 6:0（p=0.031）、vs IQ2_XXS 9:0（p=0.0039）、vs IQ1_S 9:3（p=0.146）、
+  vs gpu88 4:2（p=0.69）；gpu88 vs 三档量化 p=0.065–0.39（不显著）；API t1 vs t0 10:1（p=0.0117）。
+  tier1 上 gpu88（temp=0）45/55 vs API t0 39/55（p=0.031，multi_if 11/16 vs 6/16）→ ~~**API 的 greedy 退化是该第三方服务栈特有，不是模型本身**~~（2026-12-24 更正：二者是同一后端 `vllm-ds41-prod`，此差异是批处理组成不同导致的采样/数值非确定性，不是两个模型或两套服务栈的差别）。
+- 截断率（102 题）：量化 10.8–12.7%、gpu88 8.8%、API t1 4.9%、API t0 11.8%。
+- 平台：`python cli.py eval-board [-e 端点,…] [-s 套件,…] [--json]`（跨端点看板）+ `eval-compare A B --with-cases`
+  （同题配对 + McNemar p + CoT比/截断A/B + 口径校验）；`evals/leaderboard.py`、`evals/report.py` 配对统计已按 4 套件更新。
+  2026-12-24 精简后单测数见 `python -m pytest tests -q` 输出（旧版为 215 passed）。
+- 当前服务状态：gpu8 9007 = **IQ1_M**（预设 `docker-iq1m`）；旧 102 题 t=1.0 口径下结论：**IQ1_M 最接近满血（86/102、dsh 201/201）、IQ1_S 最省显存但长程不可用（dsh 0/201）、IQ2_XXS 不推荐（81/102、dsh 181/201 且更吃显存）**。
+  评测期间依次切到 IQ1_S / IQ2_XXS 重测后已切回 IQ1_M；各端 dsh/accept 记录在 gpu8 `/data/dsh_bench/runs/`（pilot 归档在 `pilot_v1/`、`pilot_v2/`）。
+
 ### 依赖与测试
 
-`pip install -r requirements.txt`（评测另需 `requests`、`jsonschema`、`nltk`、`langdetect`，`pyarrow` 读 parquet）。
+`pip install -r requirements.txt`（评测另需 `requests`、`jsonschema`、`pyarrow` 读 parquet）。
 `python -m pytest tests -q`（全部离线，约数秒；套件单测用 `INFER_SOTA_BENCH_CACHE` 指向 tmp 小 fixture，不联网）。
 
 ## SSH 配置说明
@@ -371,5 +477,5 @@ known_hosts 等语义全部继承。探针临时脚本按公约放在远端 `/ho
 - Python ≥ 3.9
 - paramiko（密码认证兜底通道）
 - flask（Web 控制台）
-- requests + jsonschema + nltk + langdetect + pyarrow（模型 API 评测 / 公开基准）
+- requests + jsonschema + pyarrow（模型 API 评测 / 公开基准）
 - 目标机：nvidia-smi；探针另需 CUDA 版 torch（可选）

@@ -23,11 +23,8 @@ from evals.client import ChatClient, ChatResult, normalize_usage
 from evals.service import (EvalService, mask_secret, normalize_endpoint,
                            public_endpoint, suite_catalog, tier_catalog)
 from evals.suites import aime as aime_suite
-from evals.suites import bfcl as bfcl_suite
 from evals.suites import jsonschema_bench as jsb_suite
-from evals.suites import longbench_v2 as lb2_suite
-from evals.suites import longctx_synth as lcs_suite
-from evals.suites import multi_if as mif_suite
+from evals.suites import longctx_agg as lca_suite
 from evals.suites import supergpqa as sgpqa_suite
 
 # =====================================================================
@@ -268,51 +265,42 @@ def test_get_path_and_value_equal():
 
 
 def test_resolve_suites():
-    T1 = ["multi_if", "longbench_v2", "bfcl", "jsonschema_bench"]
-    T2 = ["aime", "supergpqa", "longctx_synth"]
-    ALL = T1 + T2
-    assert suites_mod.ALL_SUITES == ALL and len(suites_mod.ALL_SUITES) == 7
+    ALL = ["supergpqa", "aime", "longctx_agg", "jsonschema_bench"]
+    assert suites_mod.ALL_SUITES == ALL and len(suites_mod.ALL_SUITES) == 4
     assert set(suites_mod.MODULES) == set(ALL)
-    assert suites_mod.SUITE_GROUPS["open"] == suites_mod.SUITE_GROUPS["tier1"] == T1
-    assert suites_mod.SUITE_GROUPS["tier2"] == suites_mod.SUITE_GROUPS["layer2"] == T2
-    assert suites_mod.SUITE_GROUPS["all"] == ALL
-    assert suites_mod.DEFAULT_SUITES == T1
-    # 默认（None / '' / []）= 第一层 open = 4 个公开基准（55 题）；与原指纹保持一致
-    assert suites_mod.resolve_suites(None) == T1
-    assert suites_mod.resolve_suites("") == T1
-    assert suites_mod.resolve_suites([]) == T1
-    assert suites_mod.resolve_suites("open") == T1
-    assert suites_mod.resolve_suites("tier1") == T1
-    assert suites_mod.resolve_suites("layer1") == T1
-    # 第二层：AIME + SuperGPQA + 长上下文合成（90 题）
-    assert suites_mod.resolve_suites("tier2") == T2
-    assert suites_mod.resolve_suites("layer2") == T2
-    assert suites_mod.resolve_suites("TIER2") == T2
-    assert suites_mod.resolve_suites("tier2,aime") == T2
-    # all = 7 套 145 题
+    for alias in ("open", "tier1", "layer1", "all"):
+        assert suites_mod.SUITE_GROUPS[alias] == ALL
+    assert "tier2" not in suites_mod.SUITE_GROUPS and "tier3" not in suites_mod.SUITE_GROUPS
+    assert "agent" not in suites_mod.SUITE_GROUPS
+    assert suites_mod.DEFAULT_SUITES == ALL
+    # 默认（None / '' / []）= 全部 4 套件（172 题）
+    assert suites_mod.resolve_suites(None) == ALL
+    assert suites_mod.resolve_suites("") == ALL
+    assert suites_mod.resolve_suites([]) == ALL
+    assert suites_mod.resolve_suites("open") == ALL
+    assert suites_mod.resolve_suites("tier1") == ALL
+    assert suites_mod.resolve_suites("layer1") == ALL
     assert suites_mod.resolve_suites("all") == ALL
     assert suites_mod.resolve_suites("ALL") == ALL
-    assert suites_mod.resolve_suites("bfcl") == ["bfcl"]
+    assert suites_mod.resolve_suites("supergpqa") == ["supergpqa"]
     assert suites_mod.resolve_suites("aime") == ["aime"]
-    assert suites_mod.resolve_suites("multi_if,bfcl") == ["multi_if", "bfcl"]
-    assert suites_mod.resolve_suites(["bfcl", "bfcl", "longbench_v2"]) == ["bfcl", "longbench_v2"]
-    assert suites_mod.resolve_suites("all,bfcl") == ALL
-    assert suites_mod.resolve_suites("open,bfcl") == T1
-    assert suites_mod.resolve_suites("open,tier2") == ALL
-    # 混写：按出现顺序去重（bfcl 在前 → bfcl 先，再补其余 3 个公开基准）
-    assert suites_mod.resolve_suites("bfcl,open") == ["bfcl", "multi_if", "longbench_v2", "jsonschema_bench"]
-    assert suites_mod.resolve_suites("supergpqa,tier2") == ["supergpqa", "aime", "longctx_synth"]
-    # 自建套件与 self 已删除；未知套件报错
-    for bad in ("tool_call", "instruction_following", "self", "self,bfcl", "bfcl,nope", "nope", "tier3"):
+    assert suites_mod.resolve_suites("longctx_agg") == ["longctx_agg"]
+    assert suites_mod.resolve_suites("aime,jsonschema_bench") == ["aime", "jsonschema_bench"]
+    assert suites_mod.resolve_suites(["aime", "aime", "longctx_agg"]) == ["aime", "longctx_agg"]
+    assert suites_mod.resolve_suites("jsonschema_bench,open") == ["jsonschema_bench", "supergpqa", "aime", "longctx_agg"]
+    # 旧套件名 / 旧分组名已移除 → 报错
+    for bad in ("multi_if", "bfcl", "longbench_v2", "agent_tasks", "longctx_curve",
+                "longctx_synth", "tier2", "tier3", "agent", "self", "nope", "aime,nope"):
         with pytest.raises(ValueError):
             suites_mod.resolve_suites(bad)
-    # 分层元信息：3 项（open / tier2 / all），spec 可直接喂给 resolve_suites
+    # 单层元信息：1 项（open），spec 可直接喂给 resolve_suites
     from evals import TIER_META, SUITE_TIER
-    assert [t["spec"] for t in TIER_META] == ["open", "tier2", "all"]
-    assert [t["tier"] for t in TIER_META] == ["tier1", "tier2", "all"]
+    assert len(TIER_META) == 1
+    assert TIER_META[0]["spec"] == "open" and TIER_META[0]["tier"] == "tier1"
+    assert TIER_META[0]["suites"] == ALL
     for t in TIER_META:
         assert suites_mod.resolve_suites(t["spec"]) == t["suites"]
-    assert SUITE_TIER == {**{n: "tier1" for n in T1}, **{n: "tier2" for n in T2}}
+    assert SUITE_TIER == {n: "tier1" for n in ALL}
 
 
 def _check_map(score):
@@ -763,11 +751,19 @@ def test_run_eval_end_to_end(store, tmp_path, demo_suites):
     assert t["prompt_tokens"] == 33 and t["completion_tokens"] == 15
     assert t["reasoning_tokens"] == 9 and t["total_tokens"] == 48
     assert t["avg_latency_s"] == 0.05 and t["est_cost"] is None
+    # 思考长度（CoT）指标：逐题 reasoning_tokens 中位/均值、占比、截断率
+    assert t["cot_cases"] == 3
+    assert t["reasoning_median"] == 3.0 and t["reasoning_mean"] == 3.0
+    assert t["completion_median"] == 5.0 and t["completion_mean"] == 5.0
+    assert t["reasoning_share"] == round(9 / 15, 4) and t["truncated_rate"] == 0.0
     su = s["suites"]["demo"]
     assert su["label"] == "demo"          # 未知套件名回退为原名
     assert su["cases"] == 3 and su["dataset_cases"] == 3 and su["passed"] == t["passed"]
     assert su["score"] == round(sum(c["score"]["score"] for c in cases) / 3, 4)
     assert su["total_tokens"] == 48 and su["reasoning_tokens"] == 9 and su["avg_latency_s"] == 0.05
+    assert su["cot_cases"] == 3 and su["reasoning_median"] == 3.0 and su["reasoning_mean"] == 3.0
+    assert su["completion_median"] == 5.0 and su["reasoning_per_case"] == [3, 3, 3]
+    assert su["reasoning_share"] == round(9 / 15, 4)
     assert su["est_cost"] is None
     assert sum(v["cases"] for v in su["by_kind"].values()) == 3
     assert s["dataset_fingerprint"] == run["config"]["dataset_fingerprint"]
@@ -1100,6 +1096,69 @@ def test_execute_case_multi_turn_failure_midway(demo_suites):
 # =====================================================================
 
 
+def test_run_eval_resume_skips_done_and_recomputes(store, demo_suites):
+    """中断的 run（2/3 题已落库）→ --resume 只补跑缺的 1 题，并合并已有用例重算 summary。"""
+    import threading as _th
+    cancel = _th.Event()
+    seen = []
+
+    def responder(messages, params):
+        seen.append(messages[0]["content"])
+        if len(seen) >= 2:
+            cancel.set()
+        return _chat_ok("ok")
+
+    fc1 = FakeChatClient(responder=responder)
+    run = runner.run_eval(store, EP, suites="demo", limit=3, seed=0, conc=1,
+                          client=fc1, log=_quiet, cancel=cancel)
+    rid = run["id"]
+    assert run["status"] == "cancelled" and len(seen) == 2
+    assert len(store.get_eval_cases(rid)) == 2
+    fp_old = run["config"]["dataset_fingerprint"]
+
+    # 续跑：不传 suites/limit/seed → 沿用原 run 的配置；只请求缺的 demo:02
+    fc2 = FakeChatClient()
+    run2 = runner.run_eval(store, None, conc=1, client=fc2, log=_quiet, resume_id=rid)
+    assert run2["id"] == rid and run2["status"] == "ok"
+    assert [c["messages"][0]["content"] for c in fc2.calls] == ["Q2"]
+    assert fc2.calls[0]["params"] == {"temperature": 0.0, "max_tokens": _DemoSuite.MAX_TOKENS}
+    cases = store.get_eval_cases(rid)
+    assert len(cases) == 3
+    t = run2["summary"]["totals"]
+    assert t["cases"] == 3 and t["passed"] == 3 and t["requests"] == 3
+    assert t["total_tokens"] == 48 and t["completion_tokens"] == 15
+    assert t["reasoning_tokens"] == 9 and t["prompt_tokens"] == 33
+    assert run2["summary"]["cancelled"] is False and run2["summary"]["completed_cases"] == 3
+    assert run2["summary"]["planned_cases"] == 3
+    assert run2["config"]["dataset_fingerprint"] == fp_old
+    assert run2["config"]["seed"] == 0 and run2["config"]["limit"] == 3
+    assert run2["config"]["temperature"] == 0.0
+    assert run2["endpoint"] == "fake-ep" and run2["model"] == "fake-model"
+    # 轨迹 JSONL 追加写：原 2 条保留 + 新增 1 条 = 3 行
+    raw = os.path.join(os.path.dirname(os.path.abspath(store.db_path)), "evals", rid, "demo.jsonl")
+    with open(raw, encoding="utf-8") as f:
+        assert len([ln for ln in f if ln.strip()]) == 3
+
+    # 已完成的 run 再续跑：不请求任何用例、summary 不变
+    fc3 = FakeChatClient()
+    run3 = runner.run_eval(store, EP, conc=1, client=fc3, log=_quiet, resume_id=rid)
+    assert run3["status"] == "ok" and fc3.calls == []
+    assert run3["summary"]["totals"]["passed"] == 3
+
+    # 不存在的 runID → ValueError
+    with pytest.raises(ValueError):
+        runner.run_eval(store, EP, client=fc3, log=_quiet, resume_id="E-NOT-EXIST")
+    # 指纹不一致（旧 config 与当前套件/seed 不符）→ 拒绝续跑
+    bad = dict(runner.run_eval(store, EP, suites="demo_mt", limit=1, seed=0,
+                               client=FakeChatClient(), log=_quiet))
+    row = store.get_eval_run(bad["id"])
+    row["config"] = dict(row["config"], dataset_fingerprint="0" * 16)
+    row["suites"] = ["demo"]                     # 套件是 demo，但指纹写错
+    store.save_eval_run(row)
+    with pytest.raises(ValueError):
+        runner.run_eval(store, EP, client=fc3, log=_quiet, resume_id=bad["id"])
+
+
 def test_mcnemar_exact_known_values():
     assert report.mcnemar_exact(0, 0) == 1.0
     assert report.mcnemar_exact(1, 0) == 1.0
@@ -1170,27 +1229,27 @@ def _suite_summary(tokens=0, reasoning=0, latency=0.0, cases=0, passed=0, **kw):
     return d
 
 
-A_SUITES = {"bfcl": _suite_summary(500, 40, 1.5, cases=4, passed=3,
+A_SUITES = {"supergpqa": _suite_summary(500, 40, 1.5, cases=4, passed=3,
                                    pass_rate=0.75, score=0.875)}
 A_ROWS = [
-    {"key": "bfcl:00:single", "suite": "bfcl", "pass": True, "score": 1.0,
+    {"key": "sgpqa:00:single", "suite": "supergpqa", "pass": True, "score": 1.0,
      "response": _resp(100, 1.0)},
-    {"key": "bfcl:01:single", "suite": "bfcl", "pass": False, "score": 0.5,
+    {"key": "sgpqa:01:single", "suite": "supergpqa", "pass": False, "score": 0.5,
      "response": _resp(200, 2.0),
      "checks": [{"name": "tool:get_weather", "pass": False, "detail": "args mismatch"}]},
-    {"key": "bfcl:02:single", "suite": "bfcl", "pass": True, "score": 1.0,
+    {"key": "sgpqa:02:single", "suite": "supergpqa", "pass": True, "score": 1.0,
      "response": _resp(100, 1.0)},
-    {"key": "bfcl:03:single", "suite": "bfcl", "pass": True, "score": 1.0,
+    {"key": "sgpqa:03:single", "suite": "supergpqa", "pass": True, "score": 1.0,
      "response": _resp(100, 1.0)},
 ]
-B_SUITES = {"bfcl": _suite_summary(250, 20, 1.0, cases=3, passed=2),
+B_SUITES = {"supergpqa": _suite_summary(250, 20, 1.0, cases=3, passed=2),
             "jsonschema_bench": _suite_summary(40, 2, 0.4, cases=1, passed=0)}
 B_ROWS = [
-    {"key": "bfcl:00:single", "suite": "bfcl", "pass": False, "score": 0.0,
+    {"key": "sgpqa:00:single", "suite": "supergpqa", "pass": False, "score": 0.0,
      "response": _resp(50, 0.5)},
-    {"key": "bfcl:01:single", "suite": "bfcl", "pass": True, "score": 1.0,
+    {"key": "sgpqa:01:single", "suite": "supergpqa", "pass": True, "score": 1.0,
      "response": _resp(100, 1.0)},
-    {"key": "bfcl:02:single", "suite": "bfcl", "pass": True, "score": 1.0,
+    {"key": "sgpqa:02:single", "suite": "supergpqa", "pass": True, "score": 1.0,
      "response": _resp(100, 1.0)},
     {"key": "jsb:00:github_ultra:u1", "suite": "jsonschema_bench", "pass": False, "score": 0.0,
      "response": _resp(40, 0.4)},
@@ -1207,15 +1266,17 @@ def test_compare_runs_paired_stats_and_render(store):
     assert cmp["check_mismatch"] == 0
     assert cmp["unpaired_a"] == 1 and cmp["unpaired_b"] == 1
 
-    st = cmp["suites"]["bfcl"]
-    assert st["label"] == "BFCL v4 函数调用 AST（Berkeley 开源基准）"
+    st = cmp["suites"]["supergpqa"]
+    assert st["label"] == "SuperGPQA 学科知识十选一（M-A-P 开源基准，100 题）"
+    assert st["median_completion_ratio_a_over_b"] == 1.0   # 同 completion_tokens=10
+    assert st["a_trunc"] == 0 and st["b_trunc"] == 0
     assert st["n_paired"] == 3
     assert st["a_pass"] == 2 and st["b_pass"] == 2
     assert st["a_pass_rate"] == round(2 / 3, 4) and st["b_pass_rate"] == round(2 / 3, 4)
     assert st["delta_pass_rate"] == 0.0
     assert st["a_only"] == 1 and st["b_only"] == 1
     assert st["both_pass"] == 1 and st["both_fail"] == 0
-    assert st["agree_rate"] == round(1 / 3, 4)      # 只有 bfcl:02 双方结论一致（同过）
+    assert st["agree_rate"] == round(1 / 3, 4)      # 只有 sgpqa:02 双方结论一致（同过）
     assert st["mcnemar_p"] == 1.0
     assert st["a_mean_score"] == 0.8333 and st["b_mean_score"] == 0.6667
     assert st["delta_mean_score"] == -0.1667
@@ -1226,9 +1287,17 @@ def test_compare_runs_paired_stats_and_render(store):
     assert st["a_tokens"] == 500 and st["b_tokens"] == 250
     assert st["a_reasoning_tokens"] == 40 and st["b_reasoning_tokens"] == 20
     assert st["a_avg_latency_s"] == 1.5 and st["b_avg_latency_s"] == 1.0
+    # 思考长度（CoT）逐题配对指标：_resp 里 reasoning_tokens=1 / completion_tokens=10
+    assert st["a_cot_cases"] == 3 and st["b_cot_cases"] == 3
+    assert st["a_median_reasoning"] == 1.0 and st["b_median_reasoning"] == 1.0
+    assert st["a_mean_reasoning"] == 1.0 and st["b_mean_reasoning"] == 1.0
+    assert st["median_reasoning_ratio_a_over_b"] == 1.0
+    assert st["sum_reasoning_ratio_a_over_b"] == 1.0
+    assert st["a_reasoning_sum"] == 3 and st["b_reasoning_sum"] == 3
+    assert st["a_reasoning_share"] == round(3 / 30, 4) and st["b_reasoning_share"] == round(3 / 30, 4)
 
     js = cmp["suites"]["jsonschema_bench"]
-    assert js["label"] == "JSONSchemaBench 真实 schema 原生合规（EPFL 开源基准）"
+    assert js["label"] == "JSONSchemaBench 真实 schema 原生合规（EPFL，20 题）"
     assert js["n_paired"] == 0 and js["a_only_cases"] == 0 and js["b_only_cases"] == 1
     assert js["a_tokens"] == 0 and js["b_tokens"] == 40
 
@@ -1242,8 +1311,10 @@ def test_compare_runs_paired_stats_and_render(store):
     txt = report.render_compare(cmp)
     assert "配对对比" in txt and ra["id"] in txt and rb["id"] in txt
     assert "A独胜" in txt and "McNemar" in txt and "合计" in txt
+    assert "CoT比" in txt and "思考长度" in txt and "推理%A/B" in txt and "逐题CoT比" in txt
+    assert "思考: CoT中位 A=" in txt
     assert "75.0%" in txt and "66.7%" in txt or "75.0%" in txt
-    assert "bfcl" in txt and "jsonschema_bench" in txt
+    assert "supergpqa" in txt and "jsonschema_bench" in txt
     assert "无配对用例（A 独有 0 / B 独有 1" in txt
     assert "未配对: A 独有 1 条, B 独有 1 条" in txt
     assert "⚠" not in txt
@@ -1251,16 +1322,17 @@ def test_compare_runs_paired_stats_and_render(store):
     # 单次运行报告
     txt = report.render_run(ra)
     assert ra["id"] in txt and "model-x" in txt and "ep-x" in txt
-    assert "bfcl" in txt and "合计" in txt and "75.0%" in txt
+    assert "supergpqa" in txt and "合计" in txt and "75.0%" in txt
     assert "seed=0 limit=None repeat=1 conc=2 temperature=0.0" in txt
     assert "指纹=fp-a" in txt
+    assert "CoT中位" in txt and "CoT均" in txt and "思考长度(CoT)" in txt and "推理%" in txt
     assert "kinds:" not in txt                         # 只有 1 种 kind 时不展开
     txt = report.render_run(ra, failures_only=True)
     assert "未通过用例（0 / 0）" in txt             # 没带 cases 的 run 无法列出失败用例
     ra_cases = store.get_eval_run(ra["id"], with_cases=True)
     txt = report.render_run(ra_cases, failures_only=True)
     assert "未通过用例（1 / 4）" in txt
-    assert "bfcl:01:single" in txt and "tool:get_weather→args mismatch" in txt
+    assert "sgpqa:01:single" in txt and "tool:get_weather→args mismatch" in txt
     assert "content: x" in txt
     # without cases → failures 列表为空
     ra_plain = store.get_eval_run(ra["id"])
@@ -1291,57 +1363,57 @@ def test_compare_runs_warnings_and_check_mismatch(store):
 
     # 1) 同 case_key 但 check 不一致 → 排除配对并 warning
     c_rows = [
-        {"key": "bfcl:00:single", "suite": "bfcl", "pass": True, "score": 1.0},
-        {"key": "bfcl:01:single", "suite": "bfcl", "pass": True, "score": 1.0,
+        {"key": "sgpqa:00:single", "suite": "supergpqa", "pass": True, "score": 1.0},
+        {"key": "sgpqa:01:single", "suite": "supergpqa", "pass": True, "score": 1.0,
          "payload": _check_of({"scenario": "different"})},
-        {"key": "bfcl:02:single", "suite": "bfcl", "pass": True, "score": 1.0},
+        {"key": "sgpqa:02:single", "suite": "supergpqa", "pass": True, "score": 1.0},
     ]
     rc = _mk_saved_run(store, "ECCCCCCCCCCCCCCC1", c_rows, fp="fp-a",
-                       suites_summary={"bfcl": _suite_summary(300, 3, 1.0, 3, 3)})
+                       suites_summary={"supergpqa": _suite_summary(300, 3, 1.0, 3, 3)})
     cmp = report.compare_runs(store, ra["id"], rc["id"])
     assert cmp["check_mismatch"] == 1
-    assert cmp["unpaired_a"] == 2 and cmp["unpaired_b"] == 1        # A: bfcl:01(check 不同) + bfcl:03；C: bfcl:01
+    assert cmp["unpaired_a"] == 2 and cmp["unpaired_b"] == 1        # A: sgpqa:01(check 不同) + sgpqa:03；C: sgpqa:01
     assert cmp["total"]["n_paired"] == 2
     assert cmp["total"]["a_pass"] == 2 and cmp["total"]["b_pass"] == 2
     assert len(cmp["warnings"]) == 1 and "约束定义" in cmp["warnings"][0]
-    assert "bfcl:01:single" in cmp["warnings"][0]
+    assert "sgpqa:01:single" in cmp["warnings"][0]
     txt = report.render_compare(cmp)
     assert "其中同 case_key 但 check 不同被排除 1 条" in txt
 
     # 2) repeat>1 提示（指纹相同，仅 repeat 不同）
-    d_rows = [{"key": k, "suite": "bfcl", "pass": True, "score": 1.0}
-              for k in ("bfcl:00:single", "bfcl:01:single", "bfcl:02:single")]
+    d_rows = [{"key": k, "suite": "supergpqa", "pass": True, "score": 1.0}
+              for k in ("sgpqa:00:single", "sgpqa:01:single", "sgpqa:02:single")]
     rd = _mk_saved_run(store, "EDDDDDDDDDDDDDDD1", d_rows, fp="fp-a", repeat=2,
-                       suites_summary={"bfcl": _suite_summary(300, 3, 1.0, 3, 3)})
+                       suites_summary={"supergpqa": _suite_summary(300, 3, 1.0, 3, 3)})
     cmp = report.compare_runs(store, ra["id"], rd["id"])
     assert len(cmp["warnings"]) == 1 and "repeat>1" in cmp["warnings"][0]
     assert cmp["total"]["n_paired"] == 3
 
     # 2b) 同 case_key / 同 check，但题面摘要不同（题干改过）→ 排除配对并 warning
     def _with_sha(key, sha):
-        return {"key": key, "suite": "bfcl", "pass": True, "score": 1.0,
+        return {"key": key, "suite": "supergpqa", "pass": True, "score": 1.0,
                 "payload": {"check": {"scenario": "single"}, "meta": {}, "prompt_sha": sha}}
 
-    p_rows_a = [_with_sha("bfcl:00:single", "aaaaaaaaaaaa"), _with_sha("bfcl:01:single", "bbbbbbbbbbbb"),
-                _with_sha("bfcl:02:single", "cccccccccccc")]
-    p_rows_b = [_with_sha("bfcl:00:single", "aaaaaaaaaaaa"), _with_sha("bfcl:01:single", "bbbbbbbbbbbb"),
-                _with_sha("bfcl:02:single", "cccccccccccc")]
+    p_rows_a = [_with_sha("sgpqa:00:single", "aaaaaaaaaaaa"), _with_sha("sgpqa:01:single", "bbbbbbbbbbbb"),
+                _with_sha("sgpqa:02:single", "cccccccccccc")]
+    p_rows_b = [_with_sha("sgpqa:00:single", "aaaaaaaaaaaa"), _with_sha("sgpqa:01:single", "bbbbbbbbbbbb"),
+                _with_sha("sgpqa:02:single", "cccccccccccc")]
     rp_a = _mk_saved_run(store, "EPAAAAAAAAAAAAA1", p_rows_a, fp="fp-p",
-                         suites_summary={"bfcl": _suite_summary(300, 3, 1.0, 3, 3)})
+                         suites_summary={"supergpqa": _suite_summary(300, 3, 1.0, 3, 3)})
     rp_b = _mk_saved_run(store, "EPBBBBBBBBBBBBB1", p_rows_b, fp="fp-p",
-                         suites_summary={"bfcl": _suite_summary(300, 3, 1.0, 3, 3)})
+                         suites_summary={"supergpqa": _suite_summary(300, 3, 1.0, 3, 3)})
     cmp = report.compare_runs(store, rp_a["id"], rp_b["id"])
     assert cmp["total"]["n_paired"] == 3 and cmp["prompt_mismatch"] == 0 and cmp["warnings"] == []
 
-    p_rows_c = [_with_sha("bfcl:00:single", "aaaaaaaaaaaa"), _with_sha("bfcl:01:single", "XXXXbbbbbbbb"),
-                _with_sha("bfcl:02:single", "cccccccccccc")]
+    p_rows_c = [_with_sha("sgpqa:00:single", "aaaaaaaaaaaa"), _with_sha("sgpqa:01:single", "XXXXbbbbbbbb"),
+                _with_sha("sgpqa:02:single", "cccccccccccc")]
     rp_c = _mk_saved_run(store, "EPCCCCCCCCCCCCC1", p_rows_c, fp="fp-p",
-                         suites_summary={"bfcl": _suite_summary(300, 3, 1.0, 3, 3)})
+                         suites_summary={"supergpqa": _suite_summary(300, 3, 1.0, 3, 3)})
     cmp = report.compare_runs(store, rp_a["id"], rp_c["id"])
     assert cmp["prompt_mismatch"] == 1 and cmp["check_mismatch"] == 0
     assert cmp["total"]["n_paired"] == 2
     assert cmp["unpaired_a"] == 1 and cmp["unpaired_b"] == 1
-    assert any("题面" in w and "bfcl:01:single" in w for w in cmp["warnings"])
+    assert any("题面" in w and "sgpqa:01:single" in w for w in cmp["warnings"])
     txt = report.render_compare(cmp)
     assert "题面不同被排除 1 条" in txt
     # 旧记录没有 prompt_sha → 退回只比 check，不误排除
@@ -1349,15 +1421,15 @@ def test_compare_runs_warnings_and_check_mismatch(store):
     assert cmp["prompt_mismatch"] == 0 and cmp["total"]["n_paired"] == 3
 
     # 3) 指纹 / seed 不一致 → warning；完全没有可配对用例
-    e_rows = [{"key": "zz:01", "suite": "bfcl", "pass": True, "score": 1.0}]
+    e_rows = [{"key": "zz:01", "suite": "supergpqa", "pass": True, "score": 1.0}]
     re_ = _mk_saved_run(store, "EEEEEEEEEEEEEEE1", e_rows, fp="fp-e", seed=5,
-                        suites_summary={"bfcl": _suite_summary(50, 1, 0.5, 1, 1)})
+                        suites_summary={"supergpqa": _suite_summary(50, 1, 0.5, 1, 1)})
     cmp = report.compare_runs(store, ra["id"], re_["id"])
     assert cmp["total"]["n_paired"] == 0
     assert cmp["unpaired_a"] == 4 and cmp["unpaired_b"] == 1
     assert any("指纹不一致" in w for w in cmp["warnings"])
-    assert cmp["suites"]["bfcl"]["n_paired"] == 0
-    assert cmp["suites"]["bfcl"]["median_token_ratio_a_over_b"] is None
+    assert cmp["suites"]["supergpqa"]["n_paired"] == 0
+    assert cmp["suites"]["supergpqa"]["median_token_ratio_a_over_b"] is None
     txt = report.render_compare(cmp)
     assert "没有任何可配对的用例" in txt
     assert len(cmp["warnings"]) == 1 and "指纹不一致" in cmp["warnings"][0]
@@ -1713,46 +1785,41 @@ def test_service_compare_and_catalog(store, svc, demo_suites):
     assert [x["name"] for x in cat] == suites_mod.ALL_SUITES
     assert all(x["label"] for x in cat)
     by_name = {x["name"]: x for x in cat}
-    assert len(cat) == 7
-    # 7 个套件（第一层 4 + 第二层 3），默认共 145 题（catalog 不能触发数据下载）
+    assert len(cat) == 4
+    # 精简后 4 个套件，默认共 172 题（catalog 不能触发数据下载）
     assert {k: v["default_cases"] for k, v in by_name.items()} == {
-        "multi_if": 16, "longbench_v2": 8, "bfcl": 20, "jsonschema_bench": 11,
-        "aime": 40, "supergpqa": 40, "longctx_synth": 10,
+        "supergpqa": 100, "aime": 40, "longctx_agg": 12, "jsonschema_bench": 20,
     }
-    assert sum(x["default_cases"] for x in cat) == 145
-    for n in ("multi_if", "longbench_v2", "bfcl", "jsonschema_bench"):
-        assert by_name[n]["short"] and by_name[n]["desc"] and "开源" in by_name[n]["label"]
+    assert sum(x["default_cases"] for x in cat) == 172
+    for n in ("supergpqa", "jsonschema_bench"):
+        assert by_name[n]["short"] and by_name[n]["desc"]
         assert set(by_name[n]) == {"name", "label", "short", "desc", "tier", "tag", "default_cases"}
         assert by_name[n]["tier"] == "tier1" and by_name[n]["tag"] == "开源基准"
         assert "group" not in by_name[n]
-    for n in ("aime", "supergpqa", "longctx_synth"):
-        assert by_name[n]["tier"] == "tier2"
+    assert "开源" in by_name["supergpqa"]["label"] and "100 题" in by_name["supergpqa"]["label"]
+    assert "JSONSchemaBench" in by_name["jsonschema_bench"]["label"] and "20 题" in by_name["jsonschema_bench"]["label"]
+    for n in ("aime", "longctx_agg"):
+        assert by_name[n]["tier"] == "tier1"
         assert by_name[n]["tag"] and by_name[n]["short"]
     for n in by_name:
         # 卡片介绍 ≤50 字：只说考什么能力 + 怎么判分
         assert len(by_name[n]["desc"]) <= 50, (n, len(by_name[n]["desc"]))
         assert by_name[n]["desc"].startswith("考"), n
-    # 自建套件已删除
-    assert set(by_name) == {"multi_if", "longbench_v2", "bfcl", "jsonschema_bench",
-                            "aime", "supergpqa", "longctx_synth"}
+    # 已删除的旧套件不在目录里
+    assert set(by_name) == {"supergpqa", "aime", "longctx_agg", "jsonschema_bench"}
     assert suites_mod.SUITE_OPTIONS == {
-        "multi_if": ("per_lang", "hard"),
-        "longbench_v2": ("length", "max_context_chars"),
-        "bfcl": ("cats",),
-        "jsonschema_bench": ("cats", "max_schema_chars", "min_schema_chars"),
-        "aime": (),
         "supergpqa": (),
-        "longctx_synth": (),
+        "aime": (),
+        "longctx_agg": (),
+        "jsonschema_bench": ("cats", "max_schema_chars", "min_schema_chars"),
     }
-    # 分层目录：open(55) / tier2(90) / all(145)，题量之和与套件目录一致
+    # 分层目录：单层 open(172)，题量之和与套件目录一致
     tiers = tier_catalog()
-    assert [t["spec"] for t in tiers] == ["open", "tier2", "all"]
-    assert [t["tier"] for t in tiers] == ["tier1", "tier2", "all"]
+    assert [t["spec"] for t in tiers] == ["open"]
+    assert [t["tier"] for t in tiers] == ["tier1"]
     by_tier = {t["spec"]: t for t in tiers}
-    assert by_tier["open"]["suites"] == ["multi_if", "longbench_v2", "bfcl", "jsonschema_bench"]
-    assert by_tier["tier2"]["suites"] == ["aime", "supergpqa", "longctx_synth"]
-    assert by_tier["all"]["suites"] == suites_mod.ALL_SUITES
-    for spec, want in (("open", 55), ("tier2", 90), ("all", 145)):
+    assert by_tier["open"]["suites"] == suites_mod.ALL_SUITES
+    for spec, want in (("open", 172),):
         assert sum(by_name[n]["default_cases"] for n in by_tier[spec]["suites"]) == want
         assert by_tier[spec]["label"] and by_tier[spec]["desc"]
         assert set(by_tier[spec]) == {"tier", "spec", "label", "desc", "suites"}
@@ -1908,7 +1975,7 @@ def test_storage_eval_case_fk_error_rolls_back(store):
 
 
 # =====================================================================
-# 开源基准套件：multi_if / bfcl / longbench_v2 / jsonschema_bench（离线小 fixture）
+# 精简基准套件：supergpqa / aime / longctx_agg / jsonschema_bench（离线小 fixture）
 # =====================================================================
 
 
@@ -1923,7 +1990,7 @@ def bench_cache(tmp_path, monkeypatch):
 
 
 def test_bench_data_cache_and_offline(bench_cache):
-    rel = "bfcl/BFCL_v4_multiple.json"
+    rel = "aime/aimo-validation-aime.parquet"
     with pytest.raises(RuntimeError):          # 离线 + 缺数据 → 报错，不发起下载
         bench_data.ensure(rel)
     assert bench_data.cache_root() == bench_cache
@@ -1934,498 +2001,40 @@ def test_bench_data_cache_and_offline(bench_cache):
     with pytest.raises(FileNotFoundError):
         bench_data.ensure("no_such/thing.bin")
     lic = {v[1] for v in bench_data.SOURCES.values()}
-    assert lic <= {"apache-2.0", "mit", "cc-by-nc-2.0", "odc-by"}
-    assert "multi_if/multiIF_20241018.csv" in bench_data.SOURCES
-    # 第二层数据源已登记（Apache-2.0 的 AIME 验证集 + ODC-By 的 SuperGPQA）
+    assert lic <= {"apache-2.0", "mit", "odc-by"}
+    # 只登记 4 套件所需数据源
+    assert set(bench_data.SOURCES) == {
+        "jsonschema_bench/Github_hard/test-00000-of-00001.parquet",
+        "jsonschema_bench/Github_ultra/test-00000-of-00001.parquet",
+        "aime/aimo-validation-aime.parquet",
+        "supergpqa/SuperGPQA-all.jsonl",
+    }
     for rel in ("aime/aimo-validation-aime.parquet", "supergpqa/SuperGPQA-all.jsonl"):
-        assert rel in bench_data.SOURCES
         url, url_lic, note = bench_data.SOURCES[rel]
         assert url.startswith("https://huggingface.co/datasets/") and url_lic and note
     assert bench_data.SOURCES["aime/aimo-validation-aime.parquet"][1] == "apache-2.0"
     assert bench_data.SOURCES["supergpqa/SuperGPQA-all.jsonl"][1] == "odc-by"
+    assert bench_data.SOURCES["jsonschema_bench/Github_hard/test-00000-of-00001.parquet"][1] == "mit"
+    # 已删除套件不再登记
+    assert not any(k.startswith(("multi_if/", "bfcl/", "longbench_v2/", "nltk")) for k in bench_data.SOURCES)
 
 
 def test_open_bench_suites_missing_data_offline(bench_cache):
-    for mod in (mif_suite, lb2_suite, bfcl_suite, jsb_suite):
-        assert callable(getattr(mod, "default_cases"))
-        with pytest.raises(RuntimeError):
-            mod.build_cases(seed=0)
-
-
-def test_tier2_suites_missing_data_offline(bench_cache):
-    """第二层：AIME / SuperGPQA 缺数据 → 离线报错（不联网）；longctx_synth 纯程序化、无需数据。"""
-    for mod in (aime_suite, sgpqa_suite):
+    for mod in (jsb_suite, aime_suite, sgpqa_suite):
         assert callable(getattr(mod, "default_cases"))
         with pytest.raises(RuntimeError):
             mod.build_cases(seed=0)
     # 缺数据时 catalog 仍能给出默认题量（不触发数据加载）
     by_name = {x["name"]: x for x in suite_catalog()}
+    assert set(by_name) == {"supergpqa", "aime", "longctx_agg", "jsonschema_bench"}
     assert by_name["aime"]["default_cases"] == 40
-    assert by_name["supergpqa"]["default_cases"] == 40
-    assert by_name["longctx_synth"]["default_cases"] == 10
-    # longctx_synth 离线直接可构建
-    cs = lcs_suite.build_cases(seed=0)
-    assert len(cs) == 10 and all(c["suite"] == "longctx_synth" for c in cs)
+    assert by_name["supergpqa"]["default_cases"] == 100
+    assert by_name["longctx_agg"]["default_cases"] == 12
+    assert by_name["jsonschema_bench"]["default_cases"] == 20
+    # longctx_agg 离线直接可构建（纯程序化）
+    cs = lca_suite.build_cases(seed=0)
+    assert len(cs) == 12 and all(c["suite"] == "longctx_agg" for c in cs)
     assert all(runner._case_prompt_snapshot(c) is None for c in cs)   # 长 prompt 不进 raw 快照
-
-
-# ---------------- Multi-IF ----------------
-
-MIF_EN_TURNS = [
-    ("Write something about a fruit.", ["keywords:existence"], [{"keywords": ["apple"]}]),
-    ("Please finish your reply.", ["keywords:existence", "startend:end_checker"],
-     [{"keywords": ["apple"]}, {"end_phrase": "thanks"}]),
-    ("Now add one more sentence.",
-     ["keywords:existence", "startend:end_checker", "length_constraints:number_words"],
-     [{"keywords": ["apple"]}, {"end_phrase": "thanks"},
-      {"relation": "at least", "num_words": 3}]),
-]
-
-
-def _mif_row(key, language, turns):
-    """turns: [(content, instruction_ids, kwargs), ...]（1~3 轮，逐轮累积指令）。"""
-    row = {"turns": "", "responses": "", "key": key, "turn_index": "0", "language": language}
-    for t in (1, 2, 3):
-        if t <= len(turns):
-            content, ids, kws = turns[t - 1]
-            row["turn_%d_prompt" % t] = json.dumps({"role": "user", "content": content})
-            row["turn_%d_instruction_id_list" % t] = json.dumps(ids)
-            row["turn_%d_kwargs" % t] = json.dumps([json.dumps(k) for k in kws])
-        else:
-            row["turn_%d_prompt" % t] = "None"
-            row["turn_%d_instruction_id_list" % t] = ""
-            row["turn_%d_kwargs" % t] = ""
-    return row
-
-
-def _mif_rows():
-    """5 英 + 5 中的难子集行（3 轮、末轮 4 条指令）；另加 3 指令 3 轮与 2 轮行（hard=False 才可见）。"""
-    rows = []
-    for i, kw in enumerate(["apple", "banana", "cherry", "date", "apple"], start=1):
-        turns = []
-        for c, ids, kws in MIF_EN_TURNS:
-            ids2, kws2 = list(ids), [dict(k) for k in kws]
-            if ids2[-1] == "length_constraints:number_words":      # 末轮追加第 4 条指令：禁用词
-                ids2.append("keywords:forbidden_words")
-                kws2.append({"forbidden_words": ["zebra"]})
-            kws2 = [dict(k, keywords=[kw]) if "keywords" in k else k for k in kws2]
-            turns.append((c, ids2, kws2))
-        rows.append(_mif_row("100%d:1:en" % i, "English", turns))
-    rows.append(_mif_row("1006:1:en", "English", MIF_EN_TURNS))      # 3 轮但末轮仅 3 条 → 难子集过滤
-    rows.append(_mif_row("1007:1:en", "English", MIF_EN_TURNS[:2]))  # 2 轮 → 过滤
-
-    def zh_turns(forbid=False):
-        t = [
-            ("请写一句关于水果的话。", ["keywords:existence"], [{"keywords": ["苹果"]}]),
-            ("请结束你的回答。", ["keywords:existence", "startend:end_checker"],
-             [{"keywords": ["苹果"]}, {"end_phrase": "谢谢"}]),
-            ("请再来一句。", ["keywords:existence", "startend:end_checker", "length_constraints:number_words"],
-             [{"keywords": ["苹果"]}, {"end_phrase": "谢谢"}, {"relation": "at least", "num_words": 3}]),
-        ]
-        if forbid:      # 禁用词用 ASCII（上游 ForbiddenWords 用 \b 词边界，对中文无效）
-            c, ids, kws = t[2]
-            t[2] = (c, ids + ["keywords:forbidden_words"], kws + [{"forbidden_words": ["zebra"]}])
-        return t
-
-    for i in range(1, 6):
-        rows.append(_mif_row("200%d:1:zh" % i, "Chinese", zh_turns(forbid=True)))
-    rows.append(_mif_row("2006:1:zh", "Chinese", zh_turns(False)))
-    rows.append(_mif_row("2007:1:zh", "Chinese", zh_turns(False)[:2]))
-    return rows
-
-
-def _write_mif_csv(root, rows):
-    import csv
-    p = root / "multi_if" / "multiIF_20241018.csv"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    cols = ["turns", "responses",
-            "turn_1_prompt", "turn_1_instruction_id_list", "turn_1_kwargs",
-            "turn_2_prompt", "turn_2_instruction_id_list", "turn_2_kwargs",
-            "turn_3_prompt", "turn_3_instruction_id_list", "turn_3_kwargs",
-            "key", "turn_index", "language"]
-    with open(p, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        for r in rows:
-            w.writerow(r)
-
-
-def test_multi_if_build_cases(bench_cache):
-    _write_mif_csv(bench_cache, _mif_rows())
-    assert mif_suite.default_cases(seed=0) == 16
-    cases = mif_suite.build_cases(seed=0)
-    assert len(cases) == 4
-    assert [c["kind"] for c in cases] == ["en", "zh", "en", "zh"]   # 按语言轮转
-    for c in cases:
-        assert c["suite"] == "multi_if" and c["case_key"].startswith("mif:")
-        assert c["request"] == {"max_tokens": mif_suite.MAX_TOKENS} == {"max_tokens": 8192}
-        assert len(c["turns"]) == len(c["check"]["turns"]) == c["meta"]["n_turns"] == 3
-        assert c["meta"]["n_instructions_last"] >= mif_suite.HARD_MIN_INSTR == 4
-    # 难子集：3 轮且末轮 >=4 条指令（5 英 + 5 中）；3 指令 3 轮 / 2 轮的行默认不抽
-    hard_keys = {c["case_key"] for c in mif_suite.build_cases(seed=0, per_lang=10)}
-    assert hard_keys == ({"mif:100%d:1:en" % i for i in range(1, 6)}
-                         | {"mif:200%d:1:zh" % i for i in range(1, 6)})
-    all_cases = {c["case_key"]: c for c in mif_suite.build_cases(seed=0, per_lang=10, hard=False)}
-    assert len(all_cases) == 14
-    shy = all_cases["mif:1006:1:en"]           # 3 轮、末轮 3 条 → 仅 hard=False 可见
-    assert len(shy["turns"]) == 3 and shy["meta"]["n_instructions_last"] == 3
-    c2 = all_cases["mif:1007:1:en"]            # 第 3 轮为 "None" → 跳过，只有 2 轮
-    assert len(c2["turns"]) == 2 and len(c2["check"]["turns"]) == 2 and c2["meta"]["n_instructions_last"] == 2
-    assert "mif:2006:1:zh" in all_cases and "mif:2007:1:zh" in all_cases
-    # limit 截断仍覆盖多种语言
-    assert [c["kind"] for c in mif_suite.build_cases(seed=0, limit=2)] == ["en", "zh"]
-
-    c3 = all_cases["mif:1001:1:en"]
-    assert len(c3["turns"]) == 3 and c3["turns"][0] == "Write something about a fruit."
-    assert [len(t["instruction_id_list"]) for t in c3["check"]["turns"]] == [1, 2, 4]
-    assert c3["check"]["turns"][2]["kwargs"][2] == {"relation": "at least", "num_words": 3}
-    assert c3["check"]["turns"][2]["kwargs"][3] == {"forbidden_words": ["zebra"]}
-    # 同 seed 可复现；换 seed 抽样变化
-    assert [c["case_key"] for c in mif_suite.build_cases(seed=0)] == [c["case_key"] for c in cases]
-    sample_sets = {tuple(c["case_key"] for c in mif_suite.build_cases(seed=s)) for s in range(4)}
-    assert len(sample_sets) > 1
-
-
-def test_multi_if_score(bench_cache):
-    _write_mif_csv(bench_cache, _mif_rows())
-    cases = {c["case_key"]: c for c in mif_suite.build_cases(seed=0, per_lang=10)}
-    assert len(cases) == 10
-    c = cases["mif:1001:1:en"]
-    good = ["I like apple pie.", "I like apple pie. thanks", "I like apple pie very much thanks"]
-    ok = mif_suite.score(c, {"ok": True, "replies": good, "finish_reasons": ["stop"] * 3, "finish_reason": "stop"})
-    assert ok["pass"] is True and ok["score"] == 1.0 and ok["status"] == "ok"
-    assert len(ok["turns"]) == 3 and all(t["prompt_strict"] and t["inst_strict"] == 1.0 for t in ok["turns"])
-    assert all(ch["pass"] for ch in ok["checks"])
-    # 出现禁用词 zebra → 末轮 keywords:forbidden_words 失败
-    forb = mif_suite.score(c, {"ok": True, "replies": good[:2] + ["I like apple pie, not zebra, very much thanks"],
-                               "finish_reason": "stop"})
-    assert forb["pass"] is False and _check_map(forb)["t3:keywords:forbidden_words"]["pass"] is False
-    # 第 3 轮丢失关键字 apple → 最后一轮 strict 失败（pass=False），但前两轮满分 → 部分分仍高
-    bad = mif_suite.score(c, {"ok": True, "replies": ["I like apple pie.", "I like apple pie. thanks",
-                                                      "I like pie very much thanks"], "finish_reason": "stop"})
-    assert bad["pass"] is False and 0.6 < bad["score"] < 0.85
-    cm = _check_map(bad)
-    assert cm["t3:keywords:existence"]["pass"] is False
-    assert cm["t3:startend:end_checker"]["pass"] is True
-    assert cm["t3:length_constraints:number_words"]["pass"] is True
-    assert cm["t3:keywords:forbidden_words"]["pass"] is True
-    # 最后一轮截断 → 不算通过
-    tr = mif_suite.score(c, {"ok": True, "replies": good, "finish_reasons": ["stop", "stop", "length"],
-                             "finish_reason": "length"})
-    assert tr["pass"] is False and _check_map(tr)["not_truncated"]["pass"] is False
-    # 请求失败 → error
-    err = mif_suite.score(c, {"ok": False, "error": "HTTP 500"})
-    assert err["status"] == "error" and err["pass"] is False and err["score"] == 0.0
-    # 中文行：关键字 / 结束短语 / 字数 / 禁用词（不能出现 zebra；回复够长 langdetect 才判为 zh 按中文字数计）
-    zh = cases["mif:2001:1:zh"]
-    zh_good = ["我喜欢苹果。", "我喜欢苹果。谢谢", "我喜欢苹果和樱桃，非常喜欢。谢谢"]
-    zh_ok = mif_suite.score(zh, {"ok": True, "replies": zh_good, "finish_reason": "stop"})
-    assert zh_ok["pass"] is True and zh_ok["score"] == 1.0
-    zh_bad = mif_suite.score(zh, {"ok": True, "replies": zh_good[:2] + ["我喜欢苹果和 zebra，谢谢"],
-                                  "finish_reason": "stop"})
-    assert zh_bad["pass"] is False and _check_map(zh_bad)["t3:keywords:forbidden_words"]["pass"] is False
-    # strict vs loose：多包一层 * 只过 loose
-    strict, loose, errs = mif_suite._check_list("Hello *thanks*", ["startend:end_checker"],
-                                                [{"end_phrase": "thanks"}])
-    assert strict == [False] and loose == [True] and errs == []
-    strict, loose, errs = mif_suite._check_list("Hello thanks", ["startend:end_checker"],
-                                                [{"end_phrase": "thanks"}])
-    assert strict == [True] and loose == [True] and errs == []
-    # 未知指令类型不抛异常，计为失败并记录
-    strict, loose, errs = mif_suite._check_list("x", ["no_such:checker"], [{}])
-    assert strict == [False] and loose == [False] and "未知指令" in errs[0]
-
-
-def test_run_eval_multi_if_end_to_end(store, bench_cache):
-    _write_mif_csv(bench_cache, _mif_rows())
-
-    def responder(messages, params):
-        last = messages[-1]["content"]
-        if last.startswith(("请",)):
-            if "结束" in last:
-                return _chat_ok("我喜欢苹果。谢谢")
-            if "再来" in last:
-                return _chat_ok("我喜欢苹果和樱桃，非常喜欢。谢谢")
-            return _chat_ok("我喜欢苹果。")
-        if "finish" in last:
-            return _chat_ok("I like apple, banana, cherry and date pie. thanks")
-        if "one more" in last:
-            return _chat_ok("I like apple, banana, cherry and date pie very much thanks")
-        return _chat_ok("I like apple, banana, cherry and date pie.")
-
-    client = FakeChatClient(responder)
-    run = runner.run_eval(store, EP, suites="multi_if", limit=2, seed=0, client=client, log=_quiet)
-    assert run["status"] == "ok" and run["suites"] == ["multi_if"]
-    s = run["summary"]["suites"]["multi_if"]
-    assert s["cases"] == 2 and s["passed"] == 2 and s["pass_rate"] == 1.0 and s["score"] == 1.0
-    cases = store.get_eval_cases(run["id"])
-    assert len(cases) == 2 and {c["suite"] for c in cases} == {"multi_if"}
-    assert all(c["score"]["pass"] is True and c["status"] == "ok" for c in cases)
-    n_turns = sum(c["payload"]["meta"]["n_turns"] for c in cases)
-    assert 4 <= n_turns <= 6
-    assert len(client.calls) == n_turns and s["requests"] == n_turns
-    for call in client.calls:                       # 每轮 user/assistant 交替，以 user 开头
-        roles = [m["role"] for m in call["messages"]]
-        assert roles[0] == "user"
-        assert all(r == ("user" if i % 2 == 0 else "assistant") for i, r in enumerate(roles))
-        assert "tools" not in call["params"] and call["params"]["max_tokens"] == 8192
-    assert any(len(c["messages"]) >= 3 and c["messages"][1]["content"] for c in client.calls)
-
-
-# ---------------- BFCL v4 ----------------
-
-BFCL_MATH = {"name": "math.sqrt", "description": "Return the square root of x. " * 3,
-             "parameters": {"type": "dict", "properties": {"x": {"type": "float"}}, "required": ["x"]}}
-BFCL_WEATHER = {"name": "weather.get", "description": "Get the weather for a city. " * 3,
-                "parameters": {"type": "dict", "properties": {
-                    "city": {"type": "string"},
-                    "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}},
-                    "required": ["city", "unit"]}}
-
-
-def _bfcl_item(iid, q, funcs):
-    return {"id": iid, "question": [[{"role": "user", "content": q}]], "function": funcs}
-
-
-def _write_bfcl(root):
-    d = root / "bfcl"
-    ad = d / "possible_answer"
-    ad.mkdir(parents=True, exist_ok=True)
-
-    def w(p, rows):
-        with open(p, "w", encoding="utf-8", newline="\n") as f:
-            for r in rows:
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
-
-    w(d / "BFCL_v4_multiple.json", [
-        _bfcl_item("multiple_1", "What is the square root of 4?", [BFCL_MATH, BFCL_WEATHER]),
-        _bfcl_item("multiple_2", "Weather in Paris in celsius?", [BFCL_MATH, BFCL_WEATHER]),
-        _bfcl_item("multiple_3", "No answer for me", [BFCL_MATH]),          # 无 possible_answer → 过滤
-    ])
-    w(ad / "BFCL_v4_multiple.json", [
-        {"id": "multiple_1", "ground_truth": [{"math.sqrt": {"x": [4, 4.0]}}]},
-        {"id": "multiple_2", "ground_truth": [{"weather.get": {"city": ["Paris", "paris"], "unit": ["celsius"]}}]},
-        {"id": "multiple_999", "ground_truth": [{"math.sqrt": {"x": [1]}}]},  # 无题面 → 过滤
-    ])
-    w(d / "BFCL_v4_parallel.json", [
-        _bfcl_item("parallel_1", "sqrt 9 and weather in Paris", [BFCL_MATH, BFCL_WEATHER]),
-        _bfcl_item("parallel_2", "sqrt 16 and weather in Paris", [BFCL_MATH, BFCL_WEATHER]),
-    ])
-    w(ad / "BFCL_v4_parallel.json", [
-        {"id": "parallel_1", "ground_truth": [
-            {"math.sqrt": {"x": [9]}}, {"weather.get": {"city": ["Paris"], "unit": ["celsius"]}}]},
-        {"id": "parallel_2", "ground_truth": [
-            {"math.sqrt": {"x": [16]}}, {"weather.get": {"city": ["Paris"], "unit": ["celsius"]}}]},
-    ])
-    w(d / "BFCL_v4_irrelevance.json", [
-        _bfcl_item("irrelevance_1", "What is the meaning of life?", [BFCL_MATH]),
-        _bfcl_item("irrelevance_2", "Tell me a joke.", [BFCL_MATH]),
-    ])  # irrelevance 没有 possible_answer 文件
-
-
-def test_bfcl_helpers():
-    assert bfcl_suite.default_cases(seed=0) == 20
-    used = set()
-    assert bfcl_suite._sanitize_name("math.sqrt", used) == "math_sqrt"
-    assert bfcl_suite._sanitize_name("math_sqrt", used) == "math_sqrt_2"      # 冲突自动加后缀
-    long_name = bfcl_suite._sanitize_name("x" * 80, used)
-    assert 1 <= len(long_name) <= 60 and re.fullmatch(r"[A-Za-z0-9_-]+", long_name)
-    assert bfcl_suite._clean_schema({
-        "type": "dict", "properties": {
-            "f": {"type": "float"}, "a": {"type": "any"},
-            "t": {"type": "tuple", "items": {"type": "bool"}},
-            "n": {"type": "array", "items": {"type": "dict", "properties": {"z": {"type": "float"}}}}},
-    }) == {
-        "type": "object", "properties": {
-            "f": {"type": "number"}, "a": {},
-            "t": {"type": "array", "items": {"type": "boolean"}},
-            "n": {"type": "array", "items": {"type": "object", "properties": {"z": {"type": "number"}}}}},
-    }
-    assert bfcl_suite._minimal_doc(BFCL_WEATHER) == {
-        "name": "weather.get", "parameters": {"properties": {"city": {"type": "string"}, "unit": {"type": "string"}},
-                                             "required": ["city", "unit"]}}
-
-
-def test_bfcl_build_cases(bench_cache):
-    _write_bfcl(bench_cache)
-    cats = {"multiple": 2, "parallel": 1, "irrelevance": 1}
-    cases = bfcl_suite.build_cases(seed=0, cats=cats)
-    assert len(cases) == 4
-    assert [c["kind"] for c in cases] == ["multiple", "multiple", "parallel", "irrelevance"]
-    by_key = {c["case_key"]: c for c in cases}
-    assert {"bfcl:multiple_1", "bfcl:multiple_2"} <= set(by_key)
-    assert any(k.startswith("bfcl:parallel_") for k in by_key)
-    assert any(k.startswith("bfcl:irrelevance_") for k in by_key)
-    c = by_key["bfcl:multiple_1"]
-    assert c["suite"] == "bfcl" and c["request"]["tool_choice"] == "auto"
-    assert c["request"]["max_tokens"] == bfcl_suite.MAX_TOKENS == 1024
-    assert c["messages"] == [{"role": "user", "content": "What is the square root of 4?"}]
-    tools = c["request"]["tools"]
-    assert [t["function"]["name"] for t in tools] == ["math_sqrt", "weather_get"]
-    assert all(t["type"] == "function" and t["function"]["description"] for t in tools)
-    assert c["check"]["name_map"] == {"math_sqrt": "math.sqrt", "weather_get": "weather.get"}
-    assert tools[0]["function"]["parameters"] == {"type": "object", "properties": {"x": {"type": "number"}},
-                                                  "required": ["x"]}
-    assert tools[1]["function"]["parameters"]["properties"]["unit"] == {"type": "string", "enum": ["celsius", "fahrenheit"]}
-    assert set(c["check"]["func_docs"][0]) == {"name", "parameters"}       # 评分器文档不含描述
-    assert c["check"]["func_docs"][0]["parameters"]["properties"] == {"x": {"type": "float"}}   # 保留 BFCL 原始类型
-    assert c["check"]["ground_truth"] == [{"math.sqrt": {"x": [4, 4.0]}}]
-    assert c["check"]["category"] == "multiple" and c["check"]["irrelevance"] is False
-    irr = [x for x in cases if x["kind"] == "irrelevance"][0]
-    assert irr["check"]["irrelevance"] is True and irr["check"]["ground_truth"] == []
-    assert irr["request"]["tools"][0]["function"]["name"] == "math_sqrt"
-    # 无答案的题面 / 无题面的答案都过滤掉；要 9 题只拿到池里有的 2 题
-    only = bfcl_suite.build_cases(seed=0, cats={"multiple": 9})
-    assert [x["case_key"] for x in only] == ["bfcl:multiple_1", "bfcl:multiple_2"]
-    # 同 seed 可复现；换 seed 抽样变化
-    assert [x["case_key"] for x in bfcl_suite.build_cases(seed=0, cats=cats)] == [x["case_key"] for x in cases]
-    sets = {tuple(x["case_key"] for x in bfcl_suite.build_cases(seed=s, cats={"parallel": 1})) for s in range(6)}
-    assert len(sets) == 2
-
-
-def _bfcl_out(calls, finish="tool_calls"):
-    return {"ok": True, "finish_reason": finish, "tool_calls": [
-        {"id": "c%d" % i, "type": "function",
-         "function": {"name": n, "arguments": json.dumps(a, ensure_ascii=False)}}
-        for i, (n, a) in enumerate(calls)]}
-
-
-def test_bfcl_score(bench_cache):
-    _write_bfcl(bench_cache)
-    cases = {c["case_key"]: c for c in bfcl_suite.build_cases(
-        seed=0, cats={"multiple": 2, "parallel": 2, "irrelevance": 2})}
-    c1, par = cases["bfcl:multiple_1"], cases["bfcl:parallel_1"]
-    ok = bfcl_suite.score(c1, _bfcl_out([("math_sqrt", {"x": 4})]))
-    assert ok["pass"] is True and ok["score"] == 1.0 and ok["status"] == "ok"
-    assert _check_map(ok)["ast_match"]["pass"] is True
-    # 函数名映射还原：weather_get → weather.get
-    ok2 = bfcl_suite.score(cases["bfcl:multiple_2"], _bfcl_out([("weather_get", {"city": "Paris", "unit": "celsius"})]))
-    assert ok2["pass"] is True
-    # 参数值错 / 函数名错 / 参数类型错
-    for wrong in ([("math_sqrt", {"x": 5})], [("weather_get", {"city": "Paris", "unit": "celsius"})],
-                  [("math_sqrt", {"x": "four"})], [("math_sqrt", {"x": 4, "extra": 1})]):
-        r = bfcl_suite.score(c1, _bfcl_out(wrong))
-        assert r["pass"] is False and r["score"] == 0.0, wrong
-        assert _check_map(r)["ast_match"]["pass"] is False
-    # arguments 不是合法 JSON / 不是对象 / 没调用 / 截断
-    badjson = {"ok": True, "finish_reason": "tool_calls", "tool_calls": [
-        {"id": "c0", "type": "function", "function": {"name": "math_sqrt", "arguments": "{bad"}}]}
-    r = bfcl_suite.score(c1, badjson)
-    assert r["pass"] is False and _check_map(r)["arguments_json"]["pass"] is False
-    no_call = bfcl_suite.score(c1, {"ok": True, "finish_reason": "stop", "tool_calls": []})
-    assert no_call["pass"] is False and "没有发起" in no_call["detail"]
-    tr = bfcl_suite.score(c1, _bfcl_out([("math_sqrt", {"x": 4})], finish="length"))
-    assert tr["pass"] is False and _check_map(tr)["not_truncated"]["pass"] is False
-    err = bfcl_suite.score(c1, {"ok": False, "error": "HTTP 500"})
-    assert err["status"] == "error" and err["pass"] is False and err["score"] == 0.0
-    # parallel：两个调用（任意顺序）通过；只调一个失败
-    two = bfcl_suite.score(par, _bfcl_out([("weather_get", {"city": "Paris", "unit": "celsius"}),
-                                           ("math_sqrt", {"x": 9})]))
-    assert two["pass"] is True
-    one = bfcl_suite.score(par, _bfcl_out([("math_sqrt", {"x": 9})]))
-    assert one["pass"] is False
-    # irrelevance：不调用才通过；发起任何调用都失败
-    irr = cases["bfcl:irrelevance_1"]
-    assert bfcl_suite.score(irr, {"ok": True, "finish_reason": "stop", "tool_calls": []})["pass"] is True
-    r = bfcl_suite.score(irr, _bfcl_out([("math_sqrt", {"x": 4})]))
-    assert r["pass"] is False and _check_map(r)["no_tool_call"]["pass"] is False
-
-
-# ---------------- LongBench v2 ----------------
-
-LB2_DOMAINS = ["Single-Document QA", "Multi-Document QA", "Long In-context Learning",
-               "Long-dialogue History Understanding", "Code Repository Understanding",
-               "Long Structured Data Understanding"]
-
-
-def _lb2_record(i, length="short"):
-    return {"_id": "a%02d" % (i if length == "short" else 11),
-            "domain": LB2_DOMAINS[(i - 1) % len(LB2_DOMAINS)], "sub_domain": "sub",
-            "difficulty": "easy" if i % 2 else "hard", "length": length,
-            "context": "tiny" if (length == "short" and i == 1) else ("ctx %d " % i) * 10,
-            "question": "Question %d?" % i,
-            "choice_A": "alpha", "choice_B": "beta", "choice_C": "gamma", "choice_D": "delta",
-            "answer": ["A", "B", "C", "D"][i % 4]}
-
-
-LB2_RECORDS = [_lb2_record(i) for i in range(1, 11)] + [_lb2_record(11, length="medium")]
-
-
-def _write_lb2(root, records):
-    p = root / "longbench_v2" / "data.json"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
-
-
-def test_longbench_v2_build_cases(bench_cache):
-    _write_lb2(bench_cache, LB2_RECORDS)
-    assert lb2_suite.default_cases(seed=0) == 8
-    pool, n_total = lb2_suite.load_pool(length="short", max_context_chars=80000)
-    assert n_total == 11 and [r["_id"] for r in pool] == ["a%02d" % i for i in range(1, 11)]
-    assert [r["_id"] for r in lb2_suite.load_pool(length="short", max_context_chars=30)[0]] == ["a01"]
-    assert [r["_id"] for r in lb2_suite.load_pool(length="medium", max_context_chars=80000)[0]] == ["a11"]
-    cases = lb2_suite.build_cases(seed=0)
-    assert len(cases) == 8
-    keys = [c["case_key"] for c in cases]
-    assert keys == sorted(keys) and all(k.startswith("lb2:a") for k in keys)   # 按 _id 排序
-    assert all(c["suite"] == "longbench_v2" and c["request"] == {"max_tokens": 4096} for c in cases)
-    c = cases[0]
-    content = c["messages"][0]["content"]
-    assert content.startswith("Please read the following text and answer the question below.")
-    assert "<text>\n" in content and "\n</text>" in content
-    assert "What is the correct answer to this question: Question " in content
-    assert "(A) alpha" in content and "(D) delta" in content
-    assert 'The correct answer is (insert answer here)' in content
-    assert c["check"]["answer"] in ("A", "B", "C", "D")
-    assert c["check"]["domain"] in LB2_DOMAINS and c["check"]["length"] == "short"
-    assert c["kind"] in {"single_qa", "multi_qa", "icl", "dialogue", "code_repo", "structured"}
-    assert c["meta"]["choices"] == {"A": "alpha", "B": "beta", "C": "gamma", "D": "delta"}
-    # 单题候选池（短路上下文过滤）
-    one = lb2_suite.build_cases(seed=0, max_context_chars=30)
-    assert [x["case_key"] for x in one] == ["lb2:a01"] and one[0]["kind"] == "single_qa"
-    med = lb2_suite.build_cases(seed=0, length="medium")
-    assert [x["case_key"] for x in med] == ["lb2:a11"] and med[0]["kind"] == "code_repo"
-    # 同 seed 可复现；换 seed 抽样变化；limit 取前 N
-    assert [x["case_key"] for x in lb2_suite.build_cases(seed=0)] == keys
-    assert len({tuple(x["case_key"] for x in lb2_suite.build_cases(seed=s)) for s in range(5)}) > 1
-    assert [x["case_key"] for x in lb2_suite.build_cases(seed=0, limit=2)] == keys[:2]
-
-
-@pytest.mark.parametrize("text,expect", [
-    ("The correct answer is (C).", "C"),
-    ("The correct answer is B", "B"),
-    ("Answer: d", "D"),
-    ("blah blah\nC\n", "C"),
-    ("(A) because it is the only one", "A"),
-    ("I think the answer is (C), not (A).", "C"),
-    ("**The correct answer is (B)**", "B"),
-    ("no idea", None),
-    ("", None),
-])
-def test_longbench_v2_extract_choice(text, expect):
-    got, how = lb2_suite.extract_choice(text)
-    assert got == expect
-    if expect is not None:
-        assert how
-
-
-def test_longbench_v2_score(bench_cache):
-    _write_lb2(bench_cache, LB2_RECORDS)
-    cases = lb2_suite.build_cases(seed=0, limit=3)
-    c = cases[0]
-    ans = c["check"]["answer"]
-    wrong = "A" if ans != "A" else "B"
-    ok = lb2_suite.score(c, {"ok": True, "content": "The correct answer is (%s)." % ans, "finish_reason": "stop"})
-    assert ok["pass"] is True and ok["score"] == 1.0 and ok["status"] == "ok"
-    assert _check_map(ok)["answer_extract"]["pass"] is True and _check_map(ok)["answer_match"]["pass"] is True
-    bad = lb2_suite.score(c, {"ok": True, "content": "The correct answer is (%s)." % wrong, "finish_reason": "stop"})
-    assert bad["pass"] is False and bad["score"] == 0.0 and _check_map(bad)["answer_match"]["pass"] is False
-    no = lb2_suite.score(c, {"ok": True, "content": "no idea", "finish_reason": "stop"})
-    assert no["pass"] is False and _check_map(no)["answer_extract"]["pass"] is False and ans in no["detail"]
-    tr = lb2_suite.score(c, {"ok": True, "content": "The correct answer is (%s)." % ans, "finish_reason": "length"})
-    assert tr["pass"] is False and _check_map(tr)["not_truncated"]["pass"] is False
-    err = lb2_suite.score(c, {"ok": False, "error": "HTTP 500"})
-    assert err["status"] == "error" and err["pass"] is False and err["score"] == 0.0
 
 
 # ---------------- JSONSchemaBench ----------------
@@ -2457,22 +2066,21 @@ def _write_jsb(root):
     _write_jsb_parquet(root, "Github_hard", [
         (JSB_HARD_1, "gh_hard_1"), (JSB_HARD_2, "gh_hard_2"), (JSB_TRIVIAL, "gh_trivial"),
         (JSB_BAD, "gh_bad"), (JSB_BIG, "gh_big"), (JSB_REF, "gh_ref")])
-    _write_jsb_parquet(root, "Kubernetes", [(JSB_K8S, "k8s_1")])
-    _write_jsb_parquet(root, "Snowplow", [(JSB_SP, "sp_1")])
     _write_jsb_parquet(root, "Github_ultra", [(JSB_ULTRA, "ultra_1")])
 
 
 def test_jsonschema_bench_pool_and_build(bench_cache):
     _write_jsb(bench_cache)
-    assert jsb_suite.default_cases(seed=0) == 11
+    assert jsb_suite.default_cases(seed=0) == 20
     # 池过滤：{} 可合规 / 非法 schema / 不可解析 $ref 都不入池；字符上限/下限生效
     assert [u for u, _raw, _s in jsb_suite._pool("github_hard", 16000)] == ["gh_big", "gh_hard_1", "gh_hard_2"]
     assert [u for u, _raw, _s in jsb_suite._pool("github_hard", 80)] == ["gh_hard_2"]
     exp_min = sorted(u for u, raw in [("gh_big", JSB_BIG), ("gh_hard_1", JSB_HARD_1), ("gh_hard_2", JSB_HARD_2)]
                      if len(raw) >= 100)
     assert [u for u, _raw, _s in jsb_suite._pool("github_hard", 16000, min_chars=100)] == exp_min
-    # 默认难子集：github_ultra 6 + 大号 github_hard 5（>=8000 字符）；小 fixture 的 hard 都不够大 → 只剩 ultra
-    assert jsb_suite.DEFAULT_CATS == {"github_ultra": 6, "github_hard": 5}
+    # 默认难子集：github_ultra 10 + 大号 github_hard 10（>=8000 字符）；小 fixture 的 hard 都不够大 → 只剩 ultra
+    assert jsb_suite.DEFAULT_CATS == {"github_ultra": 10, "github_hard": 10}
+    assert jsb_suite.BASE_CATS == {"github_ultra": 6, "github_hard": 5}
     assert jsb_suite.DEFAULT_MIN_SCHEMA_CHARS == {"github_hard": 8000}
     cases = jsb_suite.build_cases(seed=0)
     assert [c["case_key"] for c in cases] == ["jsb:github_ultra:ultra_1"]
@@ -2480,25 +2088,30 @@ def test_jsonschema_bench_pool_and_build(bench_cache):
     p = cases[0]["messages"][0]["content"]
     assert p.startswith("Generate a JSON value that conforms to the following JSON Schema.")
     assert "Output only the JSON value" in p and JSB_ULTRA in p
-    # 加回小号 hard（min_schema_chars=0）或 kubernetes 才可见
+    # 加回小号 hard（min_schema_chars=0）才可见
     with_hard = jsb_suite.build_cases(seed=0, cats={"github_hard": 2, "github_ultra": 1},
                                       min_schema_chars={"github_hard": 0})
     assert len(with_hard) == 3
     assert {c["kind"] for c in with_hard} == {"github_hard", "github_ultra"}
-    k8s = jsb_suite.build_cases(seed=0, cats={"kubernetes": 1}, min_schema_chars={"github_hard": 0})
-    assert len(k8s) == 1 and k8s[0]["case_key"] == "jsb:kubernetes:k8s_1"
-    c = k8s[0]
-    assert c["suite"] == "jsonschema_bench"
-    assert '"enum": ["v1"]' in c["messages"][0]["content"]
-    assert c["check"]["subset"] == "kubernetes" and c["check"]["schema"]["required"] == ["apiVersion"]
-    assert c["check"]["schema_chars"] == len(JSB_K8S) and c["meta"]["unique_id"] == "k8s_1"
-    assert c["meta"]["draft"] == "http://json-schema.org/draft-07/schema#"
+    hard_only = jsb_suite.build_cases(seed=0, cats={"github_hard": 2}, min_schema_chars={"github_hard": 0})
+    assert len(hard_only) == 2 and all(c["suite"] == "jsonschema_bench" for c in hard_only)
+    # 已删除的子集（kubernetes / snowplow）不再可抽 → 忽略，不产生用例
+    assert jsb_suite.build_cases(seed=0, cats={"kubernetes": 1}, min_schema_chars={"github_hard": 0}) == []
+    # 旧 11 题（ultra 6 + hard 5）的抽样序列不变：k<=BASE 时与旧版 `rng = Random(seed*SEED_MULT+29)` 完全一致
+    pool_h = jsb_suite._pool("github_hard", 16000, min_chars=0)
+    exp_old = sorted([x[0] for x in random.Random(0 * jsb_suite.SEED_MULT + 29).sample(pool_h, 2)])
+    got = [c["case_key"] for c in jsb_suite.build_cases(seed=0, cats={"github_hard": 2},
+                                                        min_schema_chars={"github_hard": 0})]
+    assert got == ["jsb:github_hard:%s" % u for u in exp_old]
+    # 扩题（k>BASE）时第二轮独立 rng 从剩余池补足、不丢弃第一轮旧题；总量受池大小封顶
+    big = jsb_suite.build_cases(seed=0, cats={"github_hard": 5}, min_schema_chars={"github_hard": 0})
+    assert len(big) == 3 and set(x["case_key"] for x in hard_only) <= set(x["case_key"] for x in big)
     # min/max 字符过滤：max=80 只留 gh_hard_2；min=100 只留够大的
     tiny = jsb_suite.build_cases(seed=0, cats={"github_hard": 9}, min_schema_chars={"github_hard": 0},
                                  max_schema_chars={"github_hard": 80})
     assert [x["case_key"] for x in tiny] == ["jsb:github_hard:gh_hard_2"]
-    big = jsb_suite.build_cases(seed=0, cats={"github_hard": 9}, min_schema_chars={"github_hard": 100})
-    assert [x["case_key"] for x in big] == ["jsb:github_hard:%s" % u for u in exp_min]
+    big2 = jsb_suite.build_cases(seed=0, cats={"github_hard": 9}, min_schema_chars={"github_hard": 100})
+    assert [x["case_key"] for x in big2] == ["jsb:github_hard:%s" % u for u in exp_min]
     # 同 seed 可复现；换 seed 抽样变化（3 条 hard 池抽 1 条）
     opts = {"cats": {"github_hard": 1}, "min_schema_chars": {"github_hard": 0}}
     assert [x["case_key"] for x in jsb_suite.build_cases(seed=0, **opts)] == \
@@ -2554,30 +2167,28 @@ def test_jsonschema_bench_score(monkeypatch):
 
 
 def test_open_bench_suites_dry_run_plan(bench_cache):
-    """runner.build_plan 走统一入口（options 过滤 + 指纹），4 个开源套件都能出计划。"""
-    _write_mif_csv(bench_cache, _mif_rows())
-    _write_bfcl(bench_cache)
-    _write_lb2(bench_cache, LB2_RECORDS)
+    """runner.build_plan 走统一入口（options 过滤 + 指纹），4 个精简套件都能出计划。"""
+    _write_supergpqa(bench_cache)
+    _write_aime_parquet(bench_cache)
     _write_jsb(bench_cache)
-    _BENCH_OPT = {"longbench_v2": {"length": "short", "unknown": 1},
-                  "bfcl": {"cats": {"multiple": 2}},
-                  "multi_if": {"per_lang": 1},
-                  "jsonschema_bench": {"cats": {"github_hard": 2}, "min_schema_chars": {"github_hard": 0}}}
-    plan = runner.build_plan(["multi_if", "longbench_v2", "bfcl", "jsonschema_bench"], seed=0,
+    _BENCH_OPT = {"jsonschema_bench": {"cats": {"github_hard": 2}, "min_schema_chars": {"github_hard": 0}},
+                  "unknown_suite": {"x": 1}}
+    plan = runner.build_plan(["supergpqa", "aime", "longctx_agg", "jsonschema_bench"], seed=0,
                              limit=2, options=_BENCH_OPT)
-    assert list(plan) == ["multi_if", "longbench_v2", "bfcl", "jsonschema_bench"]
+    assert list(plan) == ["supergpqa", "aime", "longctx_agg", "jsonschema_bench"]
     assert [len(v) for v in plan.values()] == [2, 2, 2, 2]
-    assert {c["kind"] for c in plan["multi_if"]} == {"en", "zh"}
+    assert all(c["suite"] == "supergpqa" for c in plan["supergpqa"])
+    assert all(c["case_key"].startswith("lca:agg:") for c in plan["longctx_agg"])
     ps = runner.plan_summary(plan)
-    assert ps["longbench_v2"]["approx_prompt_chars"] > 0 and ps["jsonschema_bench"]["cases"] == 2
+    assert ps["longctx_agg"]["approx_prompt_chars"] > 0 and ps["jsonschema_bench"]["cases"] == 2
     fp = runner.dataset_fingerprint(plan, 0, 1)
     assert re.fullmatch(r"[0-9a-f]{16}", fp)
     assert runner.dataset_fingerprint(runner.build_plan(
-        ["multi_if", "longbench_v2", "bfcl", "jsonschema_bench"], seed=0, limit=2,
+        ["supergpqa", "aime", "longctx_agg", "jsonschema_bench"], seed=0, limit=2,
         options=_BENCH_OPT), 0, 1) == fp
     # 改选项 → 换指纹
-    plan2 = runner.build_plan(["multi_if", "longbench_v2", "bfcl", "jsonschema_bench"], seed=0,
-                              limit=2, options=dict(_BENCH_OPT, longbench_v2={"length": "medium"}))
+    plan2 = runner.build_plan(["supergpqa", "aime", "longctx_agg", "jsonschema_bench"], seed=0,
+                              limit=2, options=dict(_BENCH_OPT, jsonschema_bench={"cats": {"github_ultra": 1}}))
     assert runner.dataset_fingerprint(plan2, 0, 1) != fp
 
 
@@ -2649,7 +2260,7 @@ def test_aime_pool_and_build_cases(bench_cache):
         assert chk["id"] == "%d-%s-%d" % (chk["year"], chk["paper"], chk["num"])
         assert chk["url"].endswith("/%d_AIME_%s_Problems/Problem_%d" % (
             chk["year"], chk["paper"], chk["num"]))
-        assert c["request"] == {"max_tokens": aime_suite.MAX_TOKENS} == {"max_tokens": 16384}
+        assert c["request"] == {"max_tokens": aime_suite.MAX_TOKENS} == {"max_tokens": 24576}
         prompt = c["messages"][0]["content"]
         assert len(c["messages"]) == 1 and c["messages"][0]["role"] == "user"
         assert "\\boxed{}" in prompt and "0 to 999" in prompt
@@ -2790,18 +2401,21 @@ def test_supergpqa_pool_and_allocate(bench_cache):
 
 
 def test_supergpqa_build_cases(bench_cache):
-    _write_supergpqa(bench_cache)
-    assert sgpqa_suite.default_cases(seed=0) == 40
+    # 池 120 题（Science 60 / Engineering 40 / Medicine 20）→ 默认抽 100 题
+    disc_counts = (("Science", 60), ("Engineering", 40), ("Medicine", 20))
+    _write_supergpqa(bench_cache, disc_counts=disc_counts)
+    assert sgpqa_suite.default_cases(seed=0) == 100
+    assert sgpqa_suite.BASE_CASES == 40 and sgpqa_suite.DEFAULT_CASES == 100
     cases = sgpqa_suite.build_cases(seed=0)
-    assert len(cases) == 40
+    assert len(cases) == 100
     kinds = {}
     for c in cases:
         kinds[c["kind"]] = kinds.get(c["kind"], 0) + 1
-    assert kinds == {"Science": 20, "Engineering": 13, "Medicine": 7}
+    assert kinds == {"Science": 50, "Engineering": 33, "Medicine": 17}
     # 按 (discipline, uuid) 排序（与抽取顺序无关的稳定展示顺序）
     assert [(c["check"]["discipline"], c["check"]["uuid"]) for c in cases] == \
            sorted((c["check"]["discipline"], c["check"]["uuid"]) for c in cases)
-    assert len({c["case_key"] for c in cases}) == 40
+    assert len({c["case_key"] for c in cases}) == 100
 
     # 原始有效行（按 uuid）
     orig = {}
@@ -2816,14 +2430,14 @@ def test_supergpqa_build_cases(bench_cache):
         if str(r.get("uuid", "")).startswith("bad-"):
             continue
         orig[r["uuid"]] = r
-    assert len(orig) == 60
+    assert len(orig) == 120
 
     for c in cases:
         chk = c["check"]
         o = orig[chk["uuid"]]
         assert c["suite"] == "supergpqa" and c["case_key"] == "sgpqa:" + chk["uuid"]
         assert c["kind"] == chk["discipline"] == o["discipline"]
-        assert c["request"] == {"max_tokens": sgpqa_suite.MAX_TOKENS} == {"max_tokens": 8192}
+        assert c["request"] == {"max_tokens": sgpqa_suite.MAX_TOKENS} == {"max_tokens": 16384}
         assert chk["answer"] in sgpqa_suite.LETTERS
         assert chk["answer_text"] == o["answer"]
         assert chk["original_letter"] == o["answer_letter"]
@@ -2842,16 +2456,35 @@ def test_supergpqa_build_cases(bench_cache):
         # 新答案下标与字母一致
         assert sgpqa_suite.LETTERS.index(chk["answer"]) == c["meta"]["answer_index"]
         assert list(mapped.values())[c["meta"]["answer_index"]] == chk["answer_text"]
+    # 旧 40 题子集不变：第一轮抽样（tag=0，rng=Random(seed*SEED_MULT+131)，40 名额按学科比例）
+    # 与旧版 40 题算法逐题一致，且这 40 题全部包含在 100 题里
+    pool = sgpqa_suite.load_pool()
+    groups = {}
+    for r in pool:
+        groups.setdefault(r["discipline"], []).append(r)
+    rng = random.Random(0 * sgpqa_suite.SEED_MULT + 131)
+    alloc = sgpqa_suite.allocate_by_group({d: len(v) for d, v in groups.items()}, 40)
+    assert alloc == {"Science": 20, "Engineering": 13, "Medicine": 7}
+    old_picked = []
+    for disc in sorted(groups):
+        old_picked.extend(rng.sample(groups[disc], alloc[disc]))
+    old_keys = set("sgpqa:" + r["uuid"] for r in old_picked)
+    assert len(old_keys) == 40 and old_keys <= set(c["case_key"] for c in cases)
+    # pool 不足 100 题时按池大小截断（60 题池 → 60 题）
+    _write_supergpqa(bench_cache)
+    small = sgpqa_suite.build_cases(seed=0)
+    assert len(small) == 60 and sgpqa_suite.default_cases(seed=0) == 100
+    _write_supergpqa(bench_cache, disc_counts=disc_counts)
     # 同 seed 完全可复现（题集 / 题面 / 选项顺序 / check 全同）
     again = sgpqa_suite.build_cases(seed=0)
     assert [(c["case_key"], c["messages"][0]["content"], c["check"], c["meta"]) for c in again] == \
            [(c["case_key"], c["messages"][0]["content"], c["check"], c["meta"]) for c in cases]
     # 换 seed：换一批题 + 选项顺序变化（按 (seed, uuid) 重排）
     other = sgpqa_suite.build_cases(seed=1)
-    assert len(other) == 40
+    assert len(other) == 100
     keys0 = [c["case_key"] for c in cases]
     keys1 = [c["case_key"] for c in other]
-    assert keys0 != keys1 and len(set(keys1)) == 40
+    assert keys0 != keys1 and len(set(keys1)) == 100
     k0 = {c["case_key"]: c for c in cases}
     k1 = {c["case_key"]: c for c in other}
     common = set(k0) & set(k1)
@@ -2866,8 +2499,8 @@ def test_supergpqa_build_cases(bench_cache):
     assert set(p0.values()) == set(p1.values())
     # limit
     assert [c["case_key"] for c in sgpqa_suite.build_cases(seed=0, limit=6)] == keys0[:6]
-    # limit 大于默认题量时仍只返回 40 题
-    assert len(sgpqa_suite.build_cases(seed=0, limit=60)) == 40
+    # limit 大于默认题量时仍只返回 100 题
+    assert len(sgpqa_suite.build_cases(seed=0, limit=200)) == 100
 
 
 @pytest.mark.parametrize("text,expect,how", [
@@ -2912,133 +2545,74 @@ def test_supergpqa_score(bench_cache):
 
 
 # =====================================================================
-# 第二层 · 合成长上下文 10 条（longctx_synth；纯程序化、无需外部数据）
+# 长上下文聚合 12 条（longctx_agg；纯程序化、无需外部数据）
 # =====================================================================
 
-LCS_KEYS = [
-    "lcs:niah_multi:16k#1", "lcs:niah_multi:32k#1", "lcs:niah_multi:32k#2", "lcs:niah_multi:64k#1",
-    "lcs:fwe:16k#1", "lcs:fwe:32k#1", "lcs:fwe:32k#2",
-    "lcs:agg:16k#1", "lcs:agg:32k#1", "lcs:agg:32k#2",
+LCA_KEYS = [
+    "lca:agg:8k#1", "lca:agg:8k#2",
+    "lca:agg:16k#1", "lca:agg:16k#2",
+    "lca:agg:24k#1", "lca:agg:24k#2",
+    "lca:agg:32k#1", "lca:agg:32k#2", "lca:agg:32k#3",
+    "lca:agg:48k#1", "lca:agg:48k#2", "lca:agg:48k#3",
 ]
 
 
 def test_longctx_build_cases_structure():
-    assert lcs_suite.default_cases(seed=0) == 10
-    cases = lcs_suite.build_cases(seed=0)
-    assert [c["case_key"] for c in cases] == LCS_KEYS
-    kinds = [c["kind"] for c in cases]
-    assert kinds == ["niah_multi"] * 4 + ["fwe"] * 3 + ["agg"] * 3
+    assert lca_suite.default_cases(seed=0) == 12
+    cases = lca_suite.build_cases(seed=0)
+    assert [c["case_key"] for c in cases] == LCA_KEYS
+    assert [c["kind"] for c in cases] == ["agg"] * 12
     for c in cases:
         m = c["meta"]
-        assert c["suite"] == "longctx_synth"
+        assert c["suite"] == "longctx_agg"
         assert len(c["messages"]) == 1 and c["messages"][0]["role"] == "user"
-        assert c["request"] == {"max_tokens": lcs_suite.MAX_TOKENS} == {"max_tokens": 4096}
+        assert c["request"] == {"max_tokens": lca_suite.MAX_TOKENS} == {"max_tokens": 24576}
         prompt = c["messages"][0]["content"]
         assert len(prompt) == m["chars"]
-        assert m["task"] == c["kind"] and c["check"]["task"] == c["kind"]
-        assert m["target_tokens"] in (16000, 32000, 64000)
-        assert c["case_key"] == "lcs:%s:%dk#%s" % (
-            c["kind"], m["target_tokens"] // 1000, c["case_key"].split("#")[1])
-        # 约 4 字符 ≈ 1 token：prompt 字符数与目标 token 数×4 的误差 ≤5%
-        assert abs(m["chars"] - m["target_tokens"] * 4) <= 0.05 * m["target_tokens"] * 4, (c["case_key"], m["chars"])
+        assert m["task"] == c["kind"] == "agg" and c["check"]["task"] == "agg"
+        assert m["target_tokens"] in (8000, 16000, 24000, 32000, 48000)
+        assert c["case_key"] == "lca:agg:%dk#%s" % (
+            m["target_tokens"] // 1000, c["case_key"].split("#")[1])
+        # 账本按目标 token×4 字符填充；prompt 总长 ≥ 标称 token×4
+        assert m["chars"] >= m["target_tokens"] * 4
         assert m["approx_tokens"] == m["chars"] // 4
         # 全部长于 raw 快照阈值：不进原始 JSONL（只存 prompt_sha / prompt_chars）
         assert m["chars"] > runner.RAW_INCLUDE_PROMPT_MAX_CHARS
         assert runner._case_prompt_snapshot(c) is None
-    # 长度档：niah 16k/32k/32k/64k；fwe 与 agg 各 16k/32k/32k
+    # 长度档：8k×2 / 16k×2 / 24k×2 / 32k×3 / 48k×3
     by = {c["case_key"]: c for c in cases}
-    assert [by[k]["meta"]["target_tokens"] for k in LCS_KEYS] == [
-        16000, 32000, 32000, 64000, 16000, 32000, 32000, 16000, 32000, 32000]
+    assert [by[k]["meta"]["target_tokens"] for k in LCA_KEYS] == [
+        8000, 8000, 16000, 16000, 24000, 24000, 32000, 32000, 32000, 48000, 48000, 48000]
     # 同 seed 完全可复现（题面 / check / meta 全同）
-    again = lcs_suite.build_cases(seed=0)
+    again = lca_suite.build_cases(seed=0)
     assert [(c["case_key"], c["messages"][0]["content"], c["check"], c["meta"]) for c in again] == \
            [(c["case_key"], c["messages"][0]["content"], c["check"], c["meta"]) for c in cases]
-    # 换 seed：case_key 固定不变，但 10 条内容与 check 全部随 seed 变化（防背答案）
-    other = lcs_suite.build_cases(seed=1)
-    assert [c["case_key"] for c in other] == LCS_KEYS
+    # 换 seed：case_key 固定不变，但 12 条内容与 check 全部随 seed 变化（防背答案）
+    other = lca_suite.build_cases(seed=1)
+    assert [c["case_key"] for c in other] == LCA_KEYS
     assert all(a["messages"][0]["content"] != b["messages"][0]["content"] for a, b in zip(cases, other))
     assert all(a["check"] != b["check"] for a, b in zip(cases, other))
     # limit
-    assert [c["case_key"] for c in lcs_suite.build_cases(limit=3)] == LCS_KEYS[:3]
+    assert [c["case_key"] for c in lca_suite.build_cases(limit=3)] == LCA_KEYS[:3]
 
 
-def _lcs_doc(case):
+def _lca_doc(case):
     prompt = case["messages"][0]["content"]
     m = re.search(r"<(document|ledger)>\n(.*?)\n</\1>", prompt, re.S)
     assert m, case["case_key"]
     return m.group(2)
 
 
-def test_longctx_generated_niah_content():
-    cases = [c for c in lcs_suite.build_cases(seed=0) if c["kind"] == "niah_multi"]
-    assert len(cases) == 4
-    for c in cases:
-        prompt = c["messages"][0]["content"]
-        doc = _lcs_doc(c)
-        paras = doc.split("\n\n")
-        items = c["check"]["items"]
-        assert len(items) == 4 and len({it["name"] for it in items}) == 4
-        assert len({it["code"] for it in items}) == 4
-        for it in items:
-            assert re.fullmatch(r"\d{6}", it["code"])
-            # 文档里目标名字只出现 1 次（目标事实唯一），该条记录的段落里能读到对应 6 位 token
-            # （整条题目里名字共出现 3 次：文档事实 + 问题列表 + 输出格式示例）
-            name_re = r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(it["name"])
-            assert len(re.findall(name_re, doc)) == 1, (c["case_key"], it)
-            assert len(re.findall(name_re, prompt)) == 3, (c["case_key"], it)
-            hit = [p for p in paras if ("Project %s " % it["name"]) in p]
-            assert len(hit) == 1, (c["case_key"], it)
-            assert re.search(r"(?<!\d)%s(?!\d)" % it["code"], hit[0]), (c["case_key"], it, hit[0])
-            # 4 个目标 token 在文档中各自只出现一次（干扰记录用不同的 token）
-            assert len(re.findall(r"(?<!\d)%s(?!\d)" % it["code"], doc)) == 1, (c["case_key"], it)
-        # 文档里干扰记录数量与 meta 一致，且全部是「Project X-N」格式（不会与目标名撞前缀）
-        names_in_doc = set(re.findall(r"Project ([A-Z][a-z]+-\d+)", doc))
-        assert len(names_in_doc) == c["meta"]["n_facts"]
-        assert len(names_in_doc - {it["name"] for it in items}) == c["meta"]["n_facts"] - 4
-        # 题目要求 4 行输出格式
-        assert "Reply with exactly four lines" in prompt
-        for it in items:
-            assert "%s: <token>" % it["name"] in prompt
-        assert c["meta"]["n_facts"] > 500 and doc.count("Archive note") + doc.count("Records office memo") + doc.count("Ledger of tokens") > 0
-
-
-def test_longctx_generated_fwe_content():
-    cases = [c for c in lcs_suite.build_cases(seed=0) if c["kind"] == "fwe"]
-    assert len(cases) == 3
-    for c in cases:
-        doc = _lcs_doc(c)
-        cnt = Counter(re.findall(r"[a-z]+", doc.lower()))
-        top = [w for w, _ in cnt.most_common(3)]
-        chk = c["check"]
-        assert chk["top3"] == top and len(set(top)) == 3
-        assert sum(cnt.values()) == chk["counts"]["_n_words"] == c["meta"]["n_words"]
-        c1, c2, c3 = (cnt[w] for w in chk["top3"])
-        assert (c1, c2, c3) == tuple(chk["counts"][w] for w in chk["top3"])
-        assert c1 > c2 > c3
-        assert {w: cnt[w] for w in chk["top3"]} == {w: chk["counts"][w] for w in chk["top3"]}
-        # 第 4 名与第 3 名有明显间隔（≥4 次），top3 无歧义
-        fourth = cnt.most_common(4)[3][1]
-        assert c3 - fourth >= 4, (c["case_key"], c3, fourth)
-        # 文档只含词表内的词（50 个），每题抽 3 个目标词
-        assert set(cnt) == set(lcs_suite._FWE_WORDS) and len(cnt) == 50
-        assert all(w in lcs_suite._FWE_WORDS for w in chk["top3"])
-        prompt = c["messages"][0]["content"]
-        assert "TOP3: word1, word2, word3" in prompt and "most frequently" in prompt
-        # 不同 seed：目标词 / 词频不同
-        other = lcs_suite.build_cases(seed=1)[4 + (0 if c["case_key"].endswith("16k#1") else (1 if c["case_key"].endswith("32k#1") else 2))]
-        assert other["check"]["top3"] != chk["top3"] or other["check"]["counts"] != chk["counts"]
-
-
 def test_longctx_generated_agg_content():
-    cases = [c for c in lcs_suite.build_cases(seed=0) if c["kind"] == "agg"]
-    assert len(cases) == 3
-    for c in cases:
-        doc = _lcs_doc(c)
+    cases = lca_suite.build_cases(seed=0)
+    assert len(cases) == 12
+    for idx, c in enumerate(cases):
+        doc = _lca_doc(c)
         chk = c["check"]
         lines = doc.splitlines()
         assert lines[0] == "Transaction ID | Date | Account | Merchant | Amount (USD)"
         rows = lines[1:]
-        assert len(rows) == c["meta"]["n_records"] and len(rows) > 900
+        assert len(rows) == c["meta"]["n_records"] and len(rows) > 100
         accounts, total_cents, tx_ids = set(), 0, []
         n_target = 0
         for ln in rows:
@@ -3046,7 +2620,7 @@ def test_longctx_generated_agg_content():
             assert len(parts) == 5, ln
             tx, date, acct, merchant, amt = parts
             assert re.fullmatch(r"TX\d{5}", tx) and re.fullmatch(r"2024-\d{2}-\d{2}", date)
-            assert merchant in lcs_suite._AGG_MERCHANTS
+            assert merchant in lca_suite._AGG_MERCHANTS
             assert re.fullmatch(r"\d{1,3}(,\d{3})*\.\d{2}", amt), amt
             cents = int(amt.replace(",", "").replace(".", ""))
             accounts.add(acct)
@@ -3055,91 +2629,22 @@ def test_longctx_generated_agg_content():
                 n_target += 1
                 total_cents += cents
         assert len(tx_ids) == len(set(tx_ids))
-        assert len(accounts) == lcs_suite._AGG_ACCOUNT_COUNT == 12
+        assert len(accounts) == lca_suite._AGG_ACCOUNT_COUNT == 12
         assert len(accounts - {chk["account"]}) == 11
         # 目标账号不能是其他账号的前缀（避免 "AC-123" 误命中 "AC-1234"——这里全是 4 位数字）
         assert all(len(a) == 7 for a in accounts)
         assert n_target == chk["tx_count"] == c["meta"]["target_tx"]
         assert 9 <= chk["tx_count"] <= 14
         assert total_cents == chk["total_cents"]
-        assert lcs_suite._fmt_money(total_cents) == chk["total"]
+        assert lca_suite._fmt_money(total_cents) == chk["total"]
         assert re.fullmatch(r"\d{1,3}(,\d{3})*\.\d{2}", chk["total"])
         # 题面包含目标账号与"最后一行为 Total: <amount>"
         prompt = c["messages"][0]["content"]
         assert "whose account is %s?" % chk["account"] in prompt and "Total: <amount>" in prompt
-        # 换 seed：目标账号 / 合计 / 记录数变化
-        other = lcs_suite.build_cases(seed=1)[7 + (0 if c["case_key"].endswith("16k#1") else (1 if c["case_key"].endswith("32k#1") else 2))]
+        # 换 seed：目标账号 / 合计 / 记录数变化（同 key 逐题对照）
+        other = lca_suite.build_cases(seed=1)[idx]
+        assert other["case_key"] == c["case_key"]
         assert other["check"]["total_cents"] != chk["total_cents"] or other["check"]["account"] != chk["account"]
-
-
-def test_longctx_score_niah():
-    c = [x for x in lcs_suite.build_cases(seed=0) if x["kind"] == "niah_multi"][0]
-    items = c["check"]["items"]
-    ans = "\n".join("%s: %s" % (it["name"], it["code"]) for it in items)
-    ok = lcs_suite.score(c, {"ok": True, "content": "Here are the tokens:\n" + ans, "finish_reason": "stop"})
-    assert ok["pass"] is True and ok["score"] == 1.0 and ok["status"] == "ok"
-    assert all(ch["pass"] for ch in ok["checks"]) and len(ok["checks"]) == 4
-    # 加粗/反引号包装也能抽到
-    bold = "\n".join("**%s**: `%s`" % (it["name"], it["code"]) for it in items)
-    assert lcs_suite.score(c, {"ok": True, "content": bold, "finish_reason": "stop"})["pass"] is True
-    # 只回 4 行纯 token（按题目顺序对齐）
-    solo = "\n".join(it["code"] for it in items)
-    assert lcs_suite.score(c, {"ok": True, "content": solo, "finish_reason": "stop"})["pass"] is True
-    # 部分命中：2/4 → score 0.5、pass False
-    wrong_code = "000000" if items[2]["code"] != "000000" else "111111"
-    part = "\n".join(["%s: %s" % (items[0]["name"], items[0]["code"]),
-                      "%s: %s" % (items[1]["name"], items[1]["code"]),
-                      "%s: %s" % (items[2]["name"], wrong_code),
-                      "%s: %s" % (items[3]["name"], "12345")])
-    pr = lcs_suite.score(c, {"ok": True, "content": part, "finish_reason": "stop"})
-    assert pr["pass"] is False and pr["score"] == 0.5, pr
-    cm = _check_map(pr)
-    assert cm["code:%s" % items[0]["name"]]["pass"] is True
-    assert cm["code:%s" % items[2]["name"]]["pass"] is False
-    assert cm["code:%s" % items[3]["name"]]["pass"] is False
-    # 完全没抽到
-    none = lcs_suite.score(c, {"ok": True, "content": "I could not find them.", "finish_reason": "stop"})
-    assert none["pass"] is False and none["score"] == 0.0
-    # 截断 → 即使 4 个全对也判失败、score 归零
-    tr = lcs_suite.score(c, {"ok": True, "content": ans, "finish_reason": "length"})
-    assert tr["pass"] is False and tr["score"] == 0.0 and _check_map(tr)["not_truncated"]["pass"] is False
-    err = lcs_suite.score(c, {"ok": False, "error": "HTTP 502"})
-    assert err["status"] == "error" and err["pass"] is False and err["score"] == 0.0
-
-
-def test_longctx_score_fwe():
-    c = [x for x in lcs_suite.build_cases(seed=0) if x["kind"] == "fwe"][0]
-    want = c["check"]["top3"]
-    ok = lcs_suite.score(c, {"ok": True, "content": "Counting...\nTOP3: %s, %s, %s" % tuple(want),
-                             "finish_reason": "stop"})
-    assert ok["pass"] is True and ok["score"] == 1.0 and ok["status"] == "ok"
-    assert all(ch["pass"] for ch in ok["checks"]) and len(ok["checks"]) == 3
-    # 带解释的 TOP3 行（含非词表单词 / 数字）只取词表里的词
-    noisy = "TOP3: The top three words are %s, %s and %s (counts 311, 267, 222)." % tuple(want)
-    assert lcs_suite.score(c, {"ok": True, "content": noisy, "finish_reason": "stop"})["pass"] is True
-    # 顺序错（前两位互换）→ 按位计分 1/3、pass False
-    sw = lcs_suite.score(c, {"ok": True, "content": "TOP3: %s, %s, %s" % (want[1], want[0], want[2]),
-                             "finish_reason": "stop"})
-    assert sw["pass"] is False and abs(sw["score"] - 1.0 / 3) < 1e-9
-    # 只对第 1 位
-    one = lcs_suite.score(c, {"ok": True, "content": "TOP3: %s, %s, %s" % (want[0], want[2], want[1]),
-                              "finish_reason": "stop"})
-    assert one["pass"] is False and one["score"] == 1.0 / 3
-    # 没有 TOP3 标记：从末尾几行里收集词表单词
-    prose = lcs_suite.score(c, {"ok": True, "content": "After counting the document, the three most frequent words are %s, %s, and %s." % tuple(want),
-                                "finish_reason": "stop"})
-    assert prose["pass"] is True and prose["score"] == 1.0
-    # 全错 / 抽不到
-    bad_words = [w for w in lcs_suite._FWE_WORDS if w not in want][:3]
-    bad = lcs_suite.score(c, {"ok": True, "content": "TOP3: %s, %s, %s" % tuple(bad_words), "finish_reason": "stop"})
-    assert bad["pass"] is False and bad["score"] == 0.0
-    nil = lcs_suite.score(c, {"ok": True, "content": "not sure", "finish_reason": "stop"})
-    assert nil["pass"] is False and nil["score"] == 0.0
-    # 截断 → 失败、score 0
-    tr = lcs_suite.score(c, {"ok": True, "content": "TOP3: %s, %s, %s" % tuple(want), "finish_reason": "length"})
-    assert tr["pass"] is False and tr["score"] == 0.0 and _check_map(tr)["not_truncated"]["pass"] is False
-    err = lcs_suite.score(c, {"ok": False, "error": "timeout"})
-    assert err["status"] == "error" and err["pass"] is False and err["score"] == 0.0
 
 
 @pytest.mark.parametrize("text,expect_cents,how", [
@@ -3154,92 +2659,149 @@ def test_longctx_score_fwe():
     ("", None, ""),
 ])
 def test_longctx_extract_total_cents(text, expect_cents, how):
-    cents, _raw, got_how = lcs_suite.extract_total_cents(text)
+    cents, _raw, got_how = lca_suite.extract_total_cents(text)
     assert cents == expect_cents and got_how == how
 
 
 def test_longctx_score_agg():
-    c = [x for x in lcs_suite.build_cases(seed=0) if x["kind"] == "agg"][0]
+    c = [x for x in lca_suite.build_cases(seed=0) if x["kind"] == "agg"][0]
     chk = c["check"]
     want = chk["total"]
-    ok = lcs_suite.score(c, {"ok": True, "content": "Found %d transactions for %s.\nTotal: %s" % (
+    ok = lca_suite.score(c, {"ok": True, "content": "Found %d transactions for %s.\nTotal: %s" % (
         chk["tx_count"], chk["account"], want), "finish_reason": "stop"})
     assert ok["pass"] is True and ok["score"] == 1.0 and ok["status"] == "ok"
     assert {x["name"]: x["pass"] for x in ok["checks"]} == {"answer_extract": True, "answer_match": True}
     # 去掉千分位逗号 / 加 $ 前缀 等价
     plain = want.replace(",", "")
-    assert lcs_suite.score(c, {"ok": True, "content": "Total: $%s" % plain, "finish_reason": "stop"})["pass"] is True
-    assert lcs_suite.score(c, {"ok": True, "content": "final answer %s" % plain, "finish_reason": "stop"})["pass"] is True
+    assert lca_suite.score(c, {"ok": True, "content": "Total: $%s" % plain, "finish_reason": "stop"})["pass"] is True
+    assert lca_suite.score(c, {"ok": True, "content": "final answer %s" % plain, "finish_reason": "stop"})["pass"] is True
     # 差 1 分 → 失败（精确到分）
     cents = int(want.replace(",", "").replace(".", ""))
-    off = lcs_suite._fmt_money(cents + 1)
-    bad = lcs_suite.score(c, {"ok": True, "content": "Total: %s" % off, "finish_reason": "stop"})
+    off = lca_suite._fmt_money(cents + 1)
+    bad = lca_suite.score(c, {"ok": True, "content": "Total: %s" % off, "finish_reason": "stop"})
     assert bad["pass"] is False and bad["score"] == 0.0 and _check_map(bad)["answer_match"]["pass"] is False
     # 抄成干扰账号的合计（用另一个数）→ 失败
-    other = lcs_suite.score(c, {"ok": True, "content": "Total: 100.00", "finish_reason": "stop"})
+    other = lca_suite.score(c, {"ok": True, "content": "Total: 100.00", "finish_reason": "stop"})
     assert other["pass"] is False and other["score"] == 0.0
-    nil = lcs_suite.score(c, {"ok": True, "content": "I could not compute it.", "finish_reason": "stop"})
+    nil = lca_suite.score(c, {"ok": True, "content": "I could not compute it.", "finish_reason": "stop"})
     assert nil["pass"] is False and nil["score"] == 0.0 and _check_map(nil)["answer_extract"]["pass"] is False
-    tr = lcs_suite.score(c, {"ok": True, "content": "Total: %s" % want, "finish_reason": "length"})
+    tr = lca_suite.score(c, {"ok": True, "content": "Total: %s" % want, "finish_reason": "length"})
     assert tr["pass"] is False and tr["score"] == 0.0 and _check_map(tr)["not_truncated"]["pass"] is False
-    err = lcs_suite.score(c, {"ok": False, "error": "HTTP 500"})
+    err = lca_suite.score(c, {"ok": False, "error": "HTTP 500"})
     assert err["status"] == "error" and err["pass"] is False and err["score"] == 0.0
-    # 未知任务类型 → 不抛异常，按 error 返回
-    unk = dict(c, check={"task": "nope"})
-    r = lcs_suite.score(unk, {"ok": True, "content": "x", "finish_reason": "stop"})
-    assert r["status"] == "error" and r["pass"] is False
 
 
-def test_tier2_suites_dry_run_plan(bench_cache):
-    """runner.build_plan 走统一入口：第二层 3 套 90 题出计划 + 指纹；AIME 固定、其余随 seed 变。"""
+def test_all_suites_dry_run_plan(bench_cache):
+    """runner.build_plan 走统一入口：精简 4 套 172 题出计划 + 指纹；AIME 固定、其余随 seed 变。"""
+    _write_supergpqa(bench_cache, disc_counts=(("Science", 60), ("Engineering", 40), ("Medicine", 20)))
     _write_aime_parquet(bench_cache)
-    _write_supergpqa(bench_cache)
-    names = suites_mod.resolve_suites("tier2")
-    assert names == ["aime", "supergpqa", "longctx_synth"]
-    plan = runner.build_plan(names, seed=0)
+    _write_jsb(bench_cache)
+    names = suites_mod.resolve_suites("all")
+    assert names == ["supergpqa", "aime", "longctx_agg", "jsonschema_bench"]
+    opt = {"jsonschema_bench": {"cats": {"github_hard": 2}, "min_schema_chars": {"github_hard": 0}}}
+    plan = runner.build_plan(names, seed=0, options=opt)
     assert list(plan) == names
-    assert [len(plan[n]) for n in names] == [40, 40, 10]
+    assert [len(plan[n]) for n in names] == [100, 40, 12, 2]
     ps = runner.plan_summary(plan)
     assert ps["aime"]["cases"] == 40 and len(ps["aime"]["kinds"]) == 6
-    assert ps["supergpqa"]["cases"] == 40 and sum(ps["supergpqa"]["kinds"].values()) == 40
-    assert ps["longctx_synth"]["cases"] == 10
-    assert ps["longctx_synth"]["approx_prompt_chars"] > 1_200_000
-    total_chars = sum(ps[n]["approx_prompt_chars"] for n in names)
-    assert 1_200_000 < total_chars < 1_350_000, total_chars     # ≈ 30 万 prompt tokens（4 字符/token）
+    assert ps["supergpqa"]["cases"] == 100 and sum(ps["supergpqa"]["kinds"].values()) == 100
+    assert ps["longctx_agg"]["cases"] == 12
+    assert ps["longctx_agg"]["approx_prompt_chars"] > 1_300_000
     fp = runner.dataset_fingerprint(plan, 0, 1)
     assert re.fullmatch(r"[0-9a-f]{16}", fp)
     # 同 seed 同参数 → 同指纹
-    assert runner.dataset_fingerprint(runner.build_plan(names, seed=0), 0, 1) == fp
-    # seed 变化：题量不变、指纹变化（supergpqa 抽样 + longctx 内容随 seed 变）
-    plan1 = runner.build_plan(names, seed=1)
-    assert [len(plan1[n]) for n in names] == [40, 40, 10]
+    assert runner.dataset_fingerprint(runner.build_plan(names, seed=0, options=opt), 0, 1) == fp
+    # seed 变化：题量不变、指纹变化（supergpqa 抽样 + longctx_agg 内容随 seed 变）
+    plan1 = runner.build_plan(names, seed=1, options=opt)
+    assert [len(plan1[n]) for n in names] == [100, 40, 12, 2]
     fp1 = runner.dataset_fingerprint(plan1, 1, 1)
     assert fp1 != fp and fp1 != runner.dataset_fingerprint(plan1, 0, 1)
-    # 第一层 open 不受第二层影响：4 个公开基准 + 7 套 all 的套件顺序固定
-    _write_mif_csv(bench_cache, _mif_rows())
-    _write_bfcl(bench_cache)
-    _write_lb2(bench_cache, LB2_RECORDS)
-    _write_jsb(bench_cache)
-    opt = {"longbench_v2": {"length": "short"}, "bfcl": {"cats": {"multiple": 2}},
-           "multi_if": {"per_lang": 1},
-           "jsonschema_bench": {"cats": {"github_hard": 2}, "min_schema_chars": {"github_hard": 0}}}
-    p_open = runner.build_plan(suites_mod.resolve_suites("open"), seed=0, limit=2, options=opt)
-    assert list(p_open) == ["multi_if", "longbench_v2", "bfcl", "jsonschema_bench"]
-    assert [len(v) for v in p_open.values()] == [2, 2, 2, 2]
-    # all = 7 套（第一层 4 套 + 第二层 3 套），顺序固定；limit 对每套生效
-    names_all = suites_mod.resolve_suites("all")
-    assert names_all == ["multi_if", "longbench_v2", "bfcl", "jsonschema_bench",
-                         "aime", "supergpqa", "longctx_synth"]
-    p_all = runner.build_plan(names_all, seed=0, limit=2, options=opt)
-    assert [len(p_all[n]) for n in names_all] == [2, 2, 2, 2, 2, 2, 2]
-    assert sum(len(v) for v in p_all.values()) == 14
     # 只有 AIME 的题目固定（与 seed 无关）
-    a0 = [c["case_key"] for c in runner.build_plan(["aime"], seed=0)["aime"]]
-    a7 = [c["case_key"] for c in runner.build_plan(["aime"], seed=7)["aime"]]
+    a0 = [c["case_key"] for c in plan["aime"]]
+    a7 = [c["case_key"] for c in plan1["aime"]]
     assert a0 == a7 and len(a0) == 40
-    assert runner.prompt_digest(plan["aime"][0]) == runner.prompt_digest(runner.build_plan(["aime"], seed=7)["aime"][0])
-    # longctx / supergpqa 的 prompt 摘要随 seed 变
-    assert runner.prompt_digest(plan["longctx_synth"][0]) != runner.prompt_digest(plan1["longctx_synth"][0])
+    assert runner.prompt_digest(plan["aime"][0]) == runner.prompt_digest(plan1["aime"][0])
+    # longctx_agg / supergpqa 的 prompt 摘要随 seed 变
+    assert runner.prompt_digest(plan["longctx_agg"][0]) != runner.prompt_digest(plan1["longctx_agg"][0])
+    assert runner.prompt_digest(plan["supergpqa"][0]) != runner.prompt_digest(plan1["supergpqa"][0])
 
 
+def test_leaderboard_selection_and_render(store):
+    from evals import leaderboard
+
+    def mk(rid, ep, suite, cases, passed, tokens, fp="fp0"):
+        ss = {"cases": cases, "passed": passed, "pass_rate": round(passed / cases, 4),
+              "score": round(passed / cases, 4), "tokens": tokens, "total_tokens": tokens,
+              "prompt_tokens": tokens // 2, "completion_tokens": tokens // 2,
+              "reasoning_tokens": tokens // 4, "truncated": 0, "errors": 0,
+              "requests": cases, "avg_latency_s": 2.0,
+              "dataset_fingerprint": fp}
+        per = tokens // 4 // cases
+        ss.update({"cot_cases": cases, "reasoning_median": per, "reasoning_mean": per,
+                   "reasoning_share": 0.5, "truncated_rate": 0.0,
+                   "reasoning_per_case": [per] * cases})
+        store.save_eval_run({
+            "id": rid, "endpoint": ep, "model": "m-" + ep, "collected_at": "",
+            "status": "ok", "suites": [suite], "config": {"seed": 0, "dataset_fingerprint": fp},
+            "summary": {"suites": {suite: ss}, "totals": {"cases": cases, "passed": passed}},
+            "error": None, "started_at": "", "finished_at": ""})
+
+    mk("E1", "ep-full", "supergpqa", 100, 80, 900000)
+    mk("E2", "ep-full", "supergpqa", 1, 1, 9000)      # 冒烟（题量少）不应盖掉 E1
+    # repeat=3 的运行（3 条采样）：题量比 E1 少、且不是 repeat=1，不得盖掉 E1
+    ss_r = {"cases": 3, "passed": 2, "pass_rate": 0.6667, "score": 0.6667, "tokens": 9000,
+            "total_tokens": 9000, "prompt_tokens": 4500, "completion_tokens": 4500,
+            "reasoning_tokens": 2250, "truncated": 0, "errors": 0, "requests": 3,
+            "avg_latency_s": 2.0, "dataset_fingerprint": "fp0"}
+    store.save_eval_run({"id": "E8", "endpoint": "ep-full", "model": "m", "collected_at": "",
+                         "status": "ok", "suites": ["supergpqa"],
+                         "config": {"seed": 0, "repeat": 3, "dataset_fingerprint": "fp0"},
+                         "summary": {"suites": {"supergpqa": ss_r},
+                                     "totals": {"cases": 3, "passed": 2}},
+                         "error": None, "started_at": "", "finished_at": ""})
+    mk("E3", "ep-quant", "supergpqa", 100, 70, 1200000, fp="fp1")
+    mk("E4", "ep-quant", "aime", 40, 40, 40000, fp="fpA")
+    mk("E5", "ep-full", "aime", 40, 39, 50000, fp="fpA")
+    store.save_eval_run({"id": "E7", "endpoint": "ep-down", "model": "m", "collected_at": "",
+                         "status": "error", "suites": ["aime"], "config": {},
+                         "summary": {"suites": {"aime": {"cases": 40, "passed": 0}}},
+                         "error": "boom", "started_at": "", "finished_at": ""})
+
+    b = leaderboard.build_board(store)
+    eps = {r["endpoint"]: r for r in b["endpoints"]}
+    assert set(eps) == {"ep-full", "ep-quant"}            # 非 ok 运行（E7）不入选
+    assert eps["ep-full"]["runs"]["supergpqa"] == "E1"     # 题量优先于最新
+    assert eps["ep-quant"]["runs"]["supergpqa"] == "E3"
+    assert eps["ep-full"]["suites"]["supergpqa"]["tokens_per_pass"] == round(900000 / 80, 1)
+    assert eps["ep-quant"]["suites"]["supergpqa"]["tokens_per_pass"] == round(1200000 / 70, 1)
+    assert eps["ep-full"]["total"]["avg_completion_tokens"] == round((900000 / 2 + 50000 / 2) / 140, 1)
+    assert eps["ep-full"]["total"]["reasoning_share"] == 0.5
+    # 思考长度（CoT）：套件中位取 summary；合计中位由各选中套件的 reasoning_per_case 合并精算
+    assert eps["ep-full"]["suites"]["supergpqa"]["reasoning_median"] == 2250
+    assert eps["ep-full"]["suites"]["aime"]["reasoning_median"] == 312
+    assert eps["ep-full"]["total"]["cot_cases"] == 140
+    assert eps["ep-full"]["total"]["reasoning_median"] == 2250.0
+    assert eps["ep-full"]["total"]["reasoning_mean"] == round((225000 + 12500) / 140, 1)
+    assert eps["ep-quant"]["total"]["reasoning_median"] == 3000.0
+    assert eps["ep-full"]["total"]["cases"] == 140 and eps["ep-full"]["total"]["passed"] == 119
+    # 同套件跨端点指纹不一致 → 警告
+    assert any("supergpqa" in w for w in b["warnings"])
+    assert not any("aime" in w for w in b["warnings"])     # aime 都是 fpA
+    # 端点/套件过滤
+    b2 = leaderboard.build_board(store, endpoints=["ep-quant"], suites=["aime"])
+    assert [r["endpoint"] for r in b2["endpoints"]] == ["ep-quant"]
+    assert list(b2["endpoints"][0]["suites"]) == ["aime"]
+    b3 = leaderboard.build_board(store, endpoints=["nope"])
+    assert b3["endpoints"] == []
+    txt = leaderboard.render_board(b)
+    assert "横向对比看板" in txt and "SuperGPQA" in txt and "tokens/对" in txt and "均CoT tok" in txt
+    assert "CoT中位" in txt and "各套件思考长度" in txt and "推理%" in txt
+    assert "ep-full" in txt and "E1" in txt and "⚠" in txt
+    assert "暂无" in leaderboard.render_board(b3)
+
+    # 与真实运行链路联通：svc.board 读同一 DB
+    svc = EvalService(store)
+    b4 = svc.board()
+    assert {r["endpoint"] for r in b4["endpoints"]} >= {"ep-full", "ep-quant"}
+    assert "横向对比看板" in svc.render_board()
 

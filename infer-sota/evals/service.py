@@ -189,11 +189,12 @@ class EvalService:
 
     def run(self, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
             log=print, options=None, client=None, timeout=600, dry=False,
-            cancel=None, on_start=None) -> dict:
+            cancel=None, on_start=None, resume_id=None) -> dict:
         return eval_runner.run_eval(self.store, endpoint, suites=suites, limit=limit,
                                     repeat=repeat, seed=seed, conc=conc, log=log,
                                     options=options, client=client, timeout=timeout,
-                                    dry=dry, cancel=cancel, on_start=on_start)
+                                    dry=dry, cancel=cancel, on_start=on_start,
+                                    resume_id=resume_id)
 
     def repair_cases(self, run_id=None, log=None) -> dict:
         """按原始轨迹 data/evals/<run>/<suite>.jsonl 补建缺失的逐用例落库记录。
@@ -282,6 +283,16 @@ class EvalService:
     def raw_path(self, run_id, suite):
         return os.path.join(os.path.dirname(os.path.abspath(self.store.db_path)),
                             "evals", run_id, suite + ".jsonl")
+
+    # ---------------- 横向对比看板 ----------------
+    def board(self, endpoints=None, suites=None) -> dict:
+        """汇总各端点 × 各套件的最新完整结果（满血 vs 量化 vs 第三方 API 横向看板）。"""
+        from . import leaderboard
+        return leaderboard.build_board(self.store, endpoints=endpoints, suites=suites)
+
+    def render_board(self, endpoints=None, suites=None) -> str:
+        from . import leaderboard
+        return leaderboard.render_board(self.board(endpoints=endpoints, suites=suites))
 
 
 def suite_catalog() -> list:

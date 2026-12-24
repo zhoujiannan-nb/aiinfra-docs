@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
-"""第二层 · AIME 数学精确答案（AI-MO/aimo-validation-aime，2022–2024 固定 40 题）。
+"""精简评测 · AIME 数学精确答案（AI-MO/aimo-validation-aime，2022–2024 固定 40 题）。
 
+角色：数学能力 + CoT token 传感器（题目确定、答案精确；满血 API 全量 40 题 40/40 饱和，区分度主要在
+CoT token 比与偶发尾部失败/截断；实测 IQ1_M/API 逐题 token 几何均值 +27%）。
 - 数据：AI-MO/aimo-validation-aime（Apache-2.0）`data/train-00000-of-00001.parquet`，共 90 题 =
   AIME 2022 I/II、2023 I/II、2024 I/II 六套卷 × 15 题；字段 id/problem/solution/answer/url，
   answer 为 0–999 的整数字符串（可能带前导零如 "004"），url 指向 AoPS wiki（据此解析年份/卷别/题号）。
@@ -21,7 +23,7 @@ from .. import bench_data
 
 REL = "aime/aimo-validation-aime.parquet"
 DEFAULT_CASES = 40
-MAX_TOKENS = 16384   # AIME 要逐步演算，给推理模型留足 reasoning 预算
+MAX_TOKENS = 24576  # AIME 要逐步演算，给推理模型留足 reasoning 预算（16384 实测 40 题仍有 1 题截断）
 
 FIXED_SEED = 0xA1E24   # 固定 40 题的抽样种子（与评测 seed 无关）
 # 每套卷固定抽几题（合计 40）：覆盖 2022–2024 六套 AIME 卷

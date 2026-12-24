@@ -2,12 +2,14 @@
 """评测编排：建用例 → 并发请求端点 → 程序化打分 → 落库（eval_runs / eval_cases）+ 原始 JSONL。
 
 一次 run = 选定套件 × 可选 --limit × 可选 --repeat（重复采样测方差）。
-评测分两层：第一层 `open`（4 个公开基准 55 题）+ 第二层 `tier2`（AIME 40 + SuperGPQA 40 +
-长上下文合成 10 = 90 题）；`all` = 7 套 145 题。打分只依赖程序化 checker（对齐官方规则）。
+精简口径（2026-12-24 起）：单层 4 个套件 172 题 = supergpqa 100 + aime 40 + longctx_agg 12 +
+jsonschema_bench 20（`open`/`tier1`/`all` 均指全套）。打分只依赖程序化 checker（对齐官方规则）。
+支持 `resume_id` 续跑：跳过已落库 case_key，只补跑缺失用例，并用全量用例重算 summary。
 """
 import hashlib
 import json
 import os
+import statistics
 import threading
 import time
 import uuid
@@ -63,6 +65,22 @@ def execute_case(client: ChatClient, case: dict, temperature: float, timeout_par
             params[k] = req[k]
     if params.get("max_tokens") is None:
         params["max_tokens"] = DEFAULT_MAX_TOKENS.get(case["suite"], 2048)
+
+    # 多步 Agent 任务：套件模块自带 run_agent（工具循环），不走单轮/固定脚本多轮
+    if case.get("agent"):
+        mod = suites_mod.MODULES.get(case.get("suite"))
+        fn = getattr(mod, "run_agent", None)
+        if callable(fn):
+            return fn(client, case, temperature=temperature, params=params)
+        return {
+            "ok": False, "error": "suite %r 未实现 run_agent（agent 用例无法执行）" % case.get("suite"),
+            "error_type": "unsupported", "status_code": None,
+            "content": "", "reasoning": "", "tool_calls": [], "finish_reason": None,
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+                      "reasoning_tokens": 0},
+            "latency_s": 0.0, "attempts": 0, "requests": 0, "turns": 0,
+            "replies": [], "finish_reasons": [], "truncated": False,
+        }
 
     turns = case.get("turns")
     if turns:
@@ -156,7 +174,8 @@ def case_row_from_raw(rec: dict, raw_file: str) -> dict:
     out = rec.get("output") or {}
     response = {k: out.get(k) for k in (
         "ok", "error", "error_type", "status_code", "content", "reasoning", "tool_calls",
-        "finish_reason", "usage", "latency_s", "attempts", "turns", "replies", "truncated")}
+        "finish_reason", "usage", "latency_s", "attempts", "turns", "replies", "truncated",
+        "steps", "tool_calls_total", "tool_errors", "agent_result")}
     if response.get("reasoning") is not None:
         response["reasoning"] = str(response["reasoning"])[:RAW_KEEP_REASONING_CHARS]
     if response.get("replies") is not None:
@@ -216,7 +235,10 @@ def _new_suite_acc():
     return {"cases": 0, "passed": 0, "score_sum": 0.0, "errors": 0, "unsupported": 0,
             "truncated": 0, "requests": 0,
             "prompt_tokens": 0, "completion_tokens": 0, "reasoning_tokens": 0,
-            "total_tokens": 0, "latency_sum": 0.0, "by_kind": {}}
+            "total_tokens": 0, "latency_sum": 0.0, "steps": 0, "tool_calls": 0,
+            "tool_errors": 0, "by_kind": {},
+            # 逐题思考长度样本（只有拿到 usage.completion_tokens>0 的用例才计入）
+            "reasoning_list": [], "completion_list": []}
 
 
 def _acc_add(acc, kind, output, score, status):
@@ -227,14 +249,39 @@ def _acc_add(acc, kind, output, score, status):
     acc["unsupported"] += 1 if status == "unsupported" else 0
     acc["truncated"] += 1 if output.get("truncated") else 0
     acc["requests"] += int(output.get("requests") or 1)
+    # 只有多步 agent 套件才有 steps（单轮/多轮对话的 turns 不算 agent 步数）
+    if output.get("steps") is not None:
+        acc["steps"] += int(output.get("steps") or 0)
+    acc["tool_calls"] += int(output.get("tool_calls_total") or 0)
+    acc["tool_errors"] += int(output.get("tool_errors") or 0)
     u = output.get("usage") or {}
     for k in ("prompt_tokens", "completion_tokens", "reasoning_tokens", "total_tokens"):
         acc[k] += int(u.get(k) or 0)
+    comp = int(u.get("completion_tokens") or 0)
+    if comp > 0:
+        acc["reasoning_list"].append(int(u.get("reasoning_tokens") or 0))
+        acc["completion_list"].append(comp)
     acc["latency_sum"] += float(output.get("latency_s") or 0.0)
     bk = acc["by_kind"].setdefault(kind or "-", {"cases": 0, "passed": 0, "score_sum": 0.0})
     bk["cases"] += 1
     bk["passed"] += 1 if score.get("pass") else 0
     bk["score_sum"] += float(score.get("score") or 0.0)
+
+
+def _cot_fields(reasoning_list, completion_list, reasoning_tokens, completion_tokens,
+                cases, truncated):
+    """思考长度（CoT）统计：逐题 reasoning_tokens 的中位/均值、占总输出比例、截断率。"""
+    n = len(reasoning_list)
+    return {
+        "cot_cases": n,
+        "reasoning_median": round(statistics.median(reasoning_list), 1) if n else None,
+        "reasoning_mean": round(sum(reasoning_list) / n, 1) if n else None,
+        "completion_median": round(statistics.median(completion_list), 1) if n else None,
+        "completion_mean": round(sum(completion_list) / n, 1) if n else None,
+        "reasoning_share": (round(reasoning_tokens / float(completion_tokens), 4)
+                            if completion_tokens else 0.0),
+        "truncated_rate": round(truncated / float(cases), 4) if cases else 0.0,
+    }
 
 
 def _finalize_summary(accs: dict, cases_by_suite: dict, ep: dict, seed, limit, repeat,
@@ -244,7 +291,9 @@ def _finalize_summary(accs: dict, cases_by_suite: dict, ep: dict, seed, limit, r
     suites_out = {}
     tot = {"cases": 0, "passed": 0, "errors": 0, "unsupported": 0, "truncated": 0,
            "requests": 0, "prompt_tokens": 0, "completion_tokens": 0,
-           "reasoning_tokens": 0, "total_tokens": 0, "latency_sum": 0.0, "est_cost": 0.0}
+           "reasoning_tokens": 0, "total_tokens": 0, "latency_sum": 0.0, "est_cost": 0.0,
+           "steps": 0, "tool_calls": 0, "tool_errors": 0,
+           "reasoning_list": [], "completion_list": []}
     for name in [n for n in SUITE_NAMES if n in accs] + [n for n in accs if n not in SUITE_NAMES]:
         a = accs[name]
         n = a["cases"]
@@ -271,19 +320,37 @@ def _finalize_summary(accs: dict, cases_by_suite: dict, ep: dict, seed, limit, r
             "reasoning_tokens": a["reasoning_tokens"],
             "total_tokens": a["total_tokens"],
             "avg_latency_s": round(a["latency_sum"] / n, 2) if n else 0.0,
+            "steps": a["steps"], "tool_calls": a["tool_calls"],
+            "tool_errors": a["tool_errors"],
+            "avg_steps": round(a["steps"] / n, 2) if n else 0.0,
+            "avg_tool_calls": round(a["tool_calls"] / n, 2) if n else 0.0,
             "est_cost": cost,
             "by_kind": by_kind,
         }
+        suites_out[name].update(_cot_fields(
+            a["reasoning_list"], a["completion_list"], a["reasoning_tokens"],
+            a["completion_tokens"], n, a["truncated"]))
+        # 逐题思考 token 样本（供看板合并多套件后算总体中位数；体量很小）
+        suites_out[name]["reasoning_per_case"] = list(a["reasoning_list"])
         for k in ("cases", "passed", "errors", "unsupported", "truncated", "requests",
-                  "prompt_tokens", "completion_tokens", "reasoning_tokens", "total_tokens"):
+                  "prompt_tokens", "completion_tokens", "reasoning_tokens", "total_tokens",
+                  "steps", "tool_calls", "tool_errors"):
             tot[k] += a[k]
         tot["latency_sum"] += a["latency_sum"]
+        tot["reasoning_list"].extend(a["reasoning_list"])
+        tot["completion_list"].extend(a["completion_list"])
     tot["pass_rate"] = round(tot["passed"] / tot["cases"], 4) if tot["cases"] else 0.0
     tot["avg_latency_s"] = round(tot["latency_sum"] / tot["cases"], 2) if tot["cases"] else 0.0
+    tot["avg_steps"] = round(tot["steps"] / tot["cases"], 2) if tot["cases"] else 0.0
     tot["est_cost"] = round(tot["est_cost"], 4) if (price_in is not None or price_out is not None) else None
+    totals_out = {k: v for k, v in tot.items()
+                  if k not in ("latency_sum", "reasoning_list", "completion_list")}
+    totals_out.update(_cot_fields(
+        tot["reasoning_list"], tot["completion_list"], tot["reasoning_tokens"],
+        tot["completion_tokens"], tot["cases"], tot["truncated"]))
     return {
         "suites": suites_out,
-        "totals": {k: v for k, v in tot.items() if k != "latency_sum"},
+        "totals": totals_out,
         "dataset_fingerprint": fp,
         "seed": seed, "limit": limit, "repeat": repeat,
         "temperature": temperature,
@@ -296,7 +363,7 @@ def _finalize_summary(accs: dict, cases_by_suite: dict, ep: dict, seed, limit, r
 
 def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
              log=print, options=None, client=None, timeout=600, dry=False,
-             cancel=None, on_start=None):
+             cancel=None, on_start=None, resume_id=None):
     """执行一次评测并落库，返回 run dict（含 summary）。
 
     endpoint : 端点 dict（来自 store.get_eval_endpoint），至少含 name/base_url/model；
@@ -306,24 +373,65 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
     cancel   : threading.Event（可选）。被 set 后不再提交新用例；在途请求跑完并照常打分落库，
                随后把 run 以 status="cancelled" 收尾（summary 保留已完成用例的统计与 tokens）。
     on_start : 回调 on_start(run_id)，run 行落库后立即调用（Web 端据此把运行中任务关联到 runID）。
+    resume_id: 续跑已有运行（runID）。沿用该 run 落库的 suites/seed/limit/repeat/options/temperature，
+               跳过已落库的 case_key，只补跑缺失用例；最后用「已有 + 新完成」全量用例重算 summary
+               并把 run 收尾为 ok/cancelled。指纹不一致时拒绝续跑。
     """
     if isinstance(endpoint, str):
         ep = store.get_eval_endpoint(endpoint)
         if ep is None:
             raise ValueError("端点不存在: %s（先 eval-endpoint-add 或编辑 config/endpoints.json）" % endpoint)
     else:
-        ep = dict(endpoint)
-    names = suites_mod.resolve_suites(suites)
-    limit = int(limit) if limit else None
-    repeat = max(1, int(repeat or 1))
-    conc = max(1, int(conc or 1))
-    seed = int(seed or 0)
-    temperature = float(ep.get("temperature") if ep.get("temperature") is not None
-                        else DEFAULT_TEMPERATURE)
-    options = dict(options or {})
+        ep = dict(endpoint or {})
+    resume_run = None
+    if resume_id:
+        resume_run = store.get_eval_run(resume_id)
+        if resume_run is None:
+            raise ValueError("评测运行不存在: %s" % resume_id)
+        if not ep or "base_url" not in ep:
+            old_ep = None
+            try:
+                old_ep = store.get_eval_endpoint(resume_run.get("endpoint") or "")
+            except Exception:
+                old_ep = None
+            if old_ep:
+                ep = dict(old_ep)
+            else:
+                ep = {"name": resume_run.get("endpoint") or "",
+                      "model": resume_run.get("model") or ""}
+        cfg = resume_run.get("config") or {}
+        names = list(resume_run.get("suites") or [])
+        if not names:
+            names = suites_mod.resolve_suites(cfg.get("suites") or suites)
+        names = [n for n in names if n in suites_mod.MODULES]
+        if not names:
+            raise ValueError("运行 %s 没有可续跑的套件" % resume_id)
+        limit = cfg.get("limit")
+        repeat = max(1, int(cfg.get("repeat") or 1))
+        seed = int(cfg.get("seed") or 0)
+        options = dict(cfg.get("options") or {})
+        if cfg.get("temperature") is not None:
+            temperature = float(cfg["temperature"])
+        else:
+            temperature = float(ep.get("temperature") if ep.get("temperature") is not None
+                                else DEFAULT_TEMPERATURE)
+        conc = max(1, int(conc or 1))
+    else:
+        names = suites_mod.resolve_suites(suites)
+        limit = int(limit) if limit else None
+        repeat = max(1, int(repeat or 1))
+        conc = max(1, int(conc or 1))
+        seed = int(seed or 0)
+        temperature = float(ep.get("temperature") if ep.get("temperature") is not None
+                            else DEFAULT_TEMPERATURE)
+        options = dict(options or {})
 
     cases_by_suite = build_plan(names, seed=seed, limit=limit, options=options)
     fp = dataset_fingerprint(cases_by_suite, seed, repeat)
+    if resume_run is not None:
+        old_fp = (resume_run.get("config") or {}).get("dataset_fingerprint")
+        if old_fp and old_fp != fp:
+            raise ValueError("数据集指纹不一致（旧=%s 新=%s），无法续跑该运行" % (old_fp, fp))
     plan = plan_summary(cases_by_suite)
 
     if dry:
@@ -348,15 +456,29 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
         except Exception:
             return False
 
-    run_id = gen_eval_id(store)
     started = time.strftime("%Y-%m-%d %H:%M:%S")
-    config = {"seed": seed, "limit": limit, "repeat": repeat, "conc": conc,
-              "temperature": temperature, "options": options,
-              "timeout_s": timeout, "dataset_fingerprint": fp}
-    run_row = {"id": run_id, "endpoint": ep.get("name") or "", "model": ep.get("model") or "",
-               "collected_at": started, "status": "running", "suites": names,
-               "config": config, "summary": {}, "error": None,
-               "started_at": started, "finished_at": ""}
+    if resume_run is not None:
+        run_id = resume_id
+        config = dict(resume_run.get("config") or {})
+        config.update({"seed": seed, "limit": limit, "repeat": repeat, "conc": conc,
+                       "temperature": temperature, "options": options,
+                       "timeout_s": timeout, "dataset_fingerprint": fp})
+        run_row = {"id": run_id,
+                   "endpoint": resume_run.get("endpoint") or ep.get("name") or "",
+                   "model": resume_run.get("model") or ep.get("model") or "",
+                   "collected_at": resume_run.get("collected_at") or started,
+                   "status": "running", "suites": names, "config": config,
+                   "summary": resume_run.get("summary") or {}, "error": None,
+                   "started_at": resume_run.get("started_at") or started, "finished_at": ""}
+    else:
+        run_id = gen_eval_id(store)
+        config = {"seed": seed, "limit": limit, "repeat": repeat, "conc": conc,
+                  "temperature": temperature, "options": options,
+                  "timeout_s": timeout, "dataset_fingerprint": fp}
+        run_row = {"id": run_id, "endpoint": ep.get("name") or "", "model": ep.get("model") or "",
+                   "collected_at": started, "status": "running", "suites": names,
+                   "config": config, "summary": {}, "error": None,
+                   "started_at": started, "finished_at": ""}
     store.save_eval_run(run_row)
     if on_start is not None:
         try:
@@ -367,7 +489,8 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
     raw_dir = os.path.join(os.path.dirname(os.path.abspath(store.db_path)), "evals", run_id)
     os.makedirs(raw_dir, exist_ok=True)
     raw_paths = {name: os.path.join(raw_dir, name + ".jsonl") for name in names}
-    raw_files = {name: open(raw_paths[name], "w", encoding="utf-8", newline="\n")
+    raw_files = {name: open(raw_paths[name], "a" if resume_run is not None else "w",
+                            encoding="utf-8", newline="\n")
                  for name in names}
     raw_lock = threading.Lock()
     accs = {name: _new_suite_acc() for name in names}
@@ -376,11 +499,28 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
         suite_total[name] = len(cases_by_suite[name]) * repeat
     suite_done = {name: 0 for name in names}
     planned_total = sum(suite_total.values())
+    # 续跑：把已落库用例的统计装回累加器，后续只补跑未落库的 case_key
+    done_keys = set()
+    if resume_run is not None:
+        for row in store.get_eval_cases(run_id):
+            key = row.get("case_key")
+            sname = row.get("suite") or ""
+            if not key or key in done_keys or sname not in accs:
+                continue
+            done_keys.add(key)
+            _acc_add(accs[sname], row.get("kind") or "", row.get("response") or {},
+                     row.get("score") or {}, row.get("status") or "ok")
+            suite_done[sname] += 1
     t_start = time.perf_counter()
 
-    log("评测启动 %s：端点=%s 模型=%s 套件=%s 题量=%d×%d 并发=%d seed=%d 指纹=%s" % (
-        run_id, ep.get("name"), ep.get("model"), ",".join(names),
-        sum(len(v) for v in cases_by_suite.values()), repeat, conc, seed, fp))
+    if resume_run is not None:
+        log("评测续跑 %s：端点=%s 模型=%s 套件=%s 已完成=%d/%d 待补跑=%d 并发=%d seed=%d 指纹=%s" % (
+            run_id, run_row["endpoint"], run_row["model"], ",".join(names),
+            len(done_keys), planned_total, planned_total - len(done_keys), conc, seed, fp))
+    else:
+        log("评测启动 %s：端点=%s 模型=%s 套件=%s 题量=%d×%d 并发=%d seed=%d 指纹=%s" % (
+            run_id, ep.get("name"), ep.get("model"), ",".join(names),
+            sum(len(v) for v in cases_by_suite.values()), repeat, conc, seed, fp))
 
     def do_one(suite, case, rep):
         output = execute_case(client, case, temperature)
@@ -416,11 +556,16 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
 
     # 有界调度：同时在途（已提交未返回）的请求不超过 conc 个；中断后不再提交新用例，
     # 等已在途的请求返回并照常打分/落库，然后收尾。
-    tasks = [(name, case, rep) for rep in range(repeat) for name in names
-             for case in cases_by_suite[name]]
+    tasks = []
+    for rep in range(repeat):
+        for name in names:
+            for case in cases_by_suite[name]:
+                key = case["case_key"] if repeat == 1 else "%s#r%d" % (case["case_key"], rep + 1)
+                if key not in done_keys:
+                    tasks.append((name, case, rep))
     total_tasks = len(tasks)
     next_idx = 0
-    done_count = 0
+    done_count = len(done_keys)
     healed = {"done": False}
     inflight = {}
     pool = ThreadPoolExecutor(max_workers=conc)
@@ -466,6 +611,11 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
                         "turns": output.get("turns"),
                         "replies": [str(x)[:RAW_KEEP_REPLY_CHARS] for x in (output.get("replies") or [])],
                         "truncated": output.get("truncated"),
+                        "steps": output.get("steps"),
+                        "tool_calls_total": output.get("tool_calls_total"),
+                        "tool_errors": output.get("tool_errors"),
+                        "agent_result": output.get("agent_result"),
+                        "trajectory": output.get("trajectory"),
                     },
                     "score": score,
                     "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -494,6 +644,10 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
                         "attempts": output.get("attempts"), "turns": output.get("turns"),
                         "replies": [str(x)[:RAW_KEEP_REPLY_CHARS] for x in (output.get("replies") or [])],
                         "truncated": output.get("truncated"),
+                        "steps": output.get("steps"),
+                        "tool_calls_total": output.get("tool_calls_total"),
+                        "tool_errors": output.get("tool_errors"),
+                        "agent_result": output.get("agent_result"),
                     },
                     "score": score, "raw_file": raw_paths[suite],
                     "duration_s": output.get("latency_s"),
@@ -515,6 +669,8 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
 
     cancelled = _cancelled() and next_idx < total_tasks
     duration = time.perf_counter() - t_start
+    if resume_run is not None:
+        duration += float((resume_run.get("summary") or {}).get("duration_s") or 0.0)
     summary = _finalize_summary(accs, cases_by_suite, ep, seed, limit, repeat,
                                 temperature, options, fp, duration)
     completed_total = sum(a["cases"] for a in accs.values())

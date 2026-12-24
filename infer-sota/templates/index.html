@@ -533,7 +533,7 @@ details.ev-case summary { display: flex; align-items: center; gap: 8px; flex-wra
   padding: 1px 6px; white-space: nowrap; }
 .ev-type.t2 { border-color: var(--acc2); }
 .ev-type.t2 .ev-type-tag { color: var(--acc2); background: var(--panel3); }
-/* 评测层选择器（第一层 / 第二层 / 全部） */
+/* 评测层选择器（当前仅一层：精简评测 · 4 套件） */
 .ev-layers { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 12px; }
 .ev-layers-l { align-self: center; font-size: 12px; color: var(--dim); margin-right: 2px; }
 .ev-layer { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 12px;
@@ -2522,15 +2522,13 @@ async function delSimRun(id) {
 
 /* ---------- 模型评测（evals） ---------- */
 const EVAL_SUITE_LABELS = {
-  multi_if: 'Multi-IF 多轮指令', longbench_v2: 'LongBench v2 长文',
-  bfcl: 'BFCL 工具调用', jsonschema_bench: 'JSONSchemaBench',
-  aime: 'AIME 数学 40 题', supergpqa: 'SuperGPQA 十选一', longctx_synth: '长上下文合成 10 条'
+  supergpqa: 'SuperGPQA 十选一 100 题', aime: 'AIME 数学 40 题',
+  longctx_agg: '长上下文聚合 12 题', jsonschema_bench: 'JSONSchemaBench 20 题'
 };
-/* 各评测层的 token / 时长估算（确认弹窗用；粗估口径：prompt 规模 + max_tokens 输出预算 × 并发 4） */
+/* 各评测层的 token / 时长估算（确认弹窗用；粗估口径：prompt 规模 + max_tokens 输出预算；
+   时长随端点差异很大：满血 API 约 35–40 分钟，本地 8×4090 量化约 1.5–2.5 小时） */
 const EVAL_EST = {
-  open: { tok: '25–35 万', min: '5–10' },
-  tier2: { tok: '45–75 万', min: '20–40' },
-  all: { tok: '70–110 万', min: '25–50' }
+  open: { tok: '130–220 万', min: '35–160' }
 };
 const EVAL_LAYER_KEY = 'inferEvalLayer';
 const EVAL_STATUS = {running: 'tag run', cancelling: 'tag run', ok: 'tag ok', error: 'tag err', cancelled: 'tag partial'};
@@ -2553,7 +2551,7 @@ function evalSetLog(t) {
   $('evalOutput').scrollTop = $('evalOutput').scrollHeight;
 }
 function evalLayerMeta() {
-  return evalTiers.find(t => t.spec === evalLayer) || { tier: 'tier1', spec: 'open', label: '第一层 · 公开基准', desc: '', suites: [] };
+  return evalTiers.find(t => t.spec === evalLayer) || { tier: 'tier1', spec: 'open', label: '精简评测 · 4 套件', desc: '', suites: [] };
 }
 function evalLayerSuites() {
   const m = evalLayerMeta();
@@ -2845,8 +2843,8 @@ async function evalRun() {
   const meta = evalLayerMeta();
   const list = evalLayerSuites();
   const total = list.reduce((a, s) => a + (s.default_cases || 0), 0);
-  const est = EVAL_EST[evalLayer] || (meta.tier === 'tier2' ? EVAL_EST.tier2 : EVAL_EST.open);
-  const ok = await askConfirm('开始评测？端点 ' + endpoint + ' · ' + (meta.label || '第一层 · 公开基准') + ' ' + list.length + ' 个套件共 '
+  const est = EVAL_EST[evalLayer] || EVAL_EST.open;
+  const ok = await askConfirm('开始评测？端点 ' + endpoint + ' · ' + (meta.label || '精简评测 · 4 套件') + ' ' + list.length + ' 个套件共 '
     + total + ' 题（seed 0 / repeat 1 / 并发 ' + conc + ' / 温度取端点配置）。预计消耗约 ' + est.tok + ' tokens、耗时 ' + est.min
     + ' 分钟；开始后可随时点「中断评测」（已完成用例保留）。', '开始评测');
   if (!ok) return;
@@ -3146,6 +3144,12 @@ function evalOverviewHtml(r) {
   h += fact('平均分', fmtN(meanScore, 3));
   h += fact('总 tokens', fmtInt(t.total_tokens) + ' <span class="faint">入 ' + fmtInt(t.prompt_tokens) + ' / 出 ' + fmtInt(t.completion_tokens) + '</span>');
   h += fact('推理 tokens', fmtInt(t.reasoning_tokens) + (t.completion_tokens ? ' <span class="faint">占输出 ' + fmtN(100 * (t.reasoning_tokens || 0) / t.completion_tokens, 1) + '%</span>' : ''));
+  {
+    const cotShare = t.reasoning_share != null ? t.reasoning_share : (t.completion_tokens ? (t.reasoning_tokens || 0) / t.completion_tokens : 0);
+    const cotMed = t.reasoning_median != null ? fmtInt(Math.round(t.reasoning_median)) : '-';
+    const cotMean = t.reasoning_mean != null ? fmtInt(Math.round(t.reasoning_mean)) : (t.cases ? fmtInt(Math.round((t.reasoning_tokens || 0) / t.cases)) : '-');
+    h += fact('思考长度 CoT', '中位 <b>' + cotMed + '</b> tok · 均 ' + cotMean + ' tok' + (t.completion_tokens ? ' <span class="faint">占输出 ' + fmtN(100 * cotShare, 1) + '%</span>' : '') + (t.truncated_rate != null ? ' <span class="faint">截断 ' + fmtN(100 * t.truncated_rate, 1) + '%</span>' : ''));
+  }
   h += fact('请求数', fmtInt(t.requests));
   h += fact('平均延迟', fmtN(t.avg_latency_s, 2) + 's <span class="faint">/ 题</span>');
   h += fact('墙钟耗时', fmtDur(s.duration_s));
@@ -3173,16 +3177,20 @@ function evalOverviewHtml(r) {
 
   h += '<div class="sub-t">各套件</div><div class="tbl-wrap"><table><thead><tr>'
     + '<th>套件</th><th>题数</th><th>通过</th><th>通过率</th><th>平均分</th><th>错误</th><th>不支持</th><th>截断</th>'
-    + '<th>prompt</th><th>completion</th><th>推理 tok</th><th>均延迟</th><th>成本</th></tr></thead><tbody>';
+    + '<th>prompt</th><th>completion</th><th>推理 tok</th><th>推理%</th><th>CoT 中位</th><th>CoT 均</th><th>均延迟</th><th>成本</th></tr></thead><tbody>';
   for (const [name, v] of Object.entries(suites)) {
     const bk = v.by_kind || {};
     const bkStr = Object.entries(bk).map(([k, x]) => k + ' ' + x.passed + '/' + x.cases).join(' · ');
     const p = v.pass_rate || 0;
+    const sh = v.reasoning_share != null ? v.reasoning_share : (v.completion_tokens ? (v.reasoning_tokens || 0) / v.completion_tokens : 0);
+    const rMed = v.reasoning_median != null ? fmtInt(Math.round(v.reasoning_median)) : '-';
+    const rMean = v.reasoning_mean != null ? fmtInt(Math.round(v.reasoning_mean)) : (v.cases ? fmtInt(Math.round((v.reasoning_tokens || 0) / v.cases)) : '-');
     h += '<tr><td><b>' + esc(name) + '</b><br><small style="color:var(--faint)">' + esc(bkStr) + '</small></td>'
       + '<td>' + v.cases + '</td><td>' + v.passed + '</td>'
       + '<td><span class="ev-rate ' + (p >= 0.8 ? 'ok' : (p >= 0.5 ? 'warn' : 'err')) + '">' + fmtN(p * 100, 1) + '%</span></td>'
       + '<td>' + fmtN(v.score, 3) + '</td><td>' + (v.errors || 0) + '</td><td>' + (v.unsupported || 0) + '</td><td>' + (v.truncated || 0) + '</td>'
       + '<td class="mono">' + fmtInt(v.prompt_tokens) + '</td><td class="mono">' + fmtInt(v.completion_tokens) + '</td><td class="mono">' + fmtInt(v.reasoning_tokens) + '</td>'
+      + '<td>' + fmtN(sh * 100, 1) + '%</td><td class="mono">' + rMed + '</td><td class="mono">' + rMean + '</td>'
       + '<td>' + fmtN(v.avg_latency_s, 2) + 's</td><td>' + (v.est_cost != null ? '¥' + fmtN(v.est_cost, 4) : '-') + '</td></tr>';
   }
   h += '</tbody></table></div>';
@@ -3277,30 +3285,43 @@ function evalCompareHtml(c) {
   h += fact('McNemar p', pHtml(c.total.mcnemar_p));
   h += fact('A 独胜 / B 独胜', c.total.a_only + ' / ' + c.total.b_only);
   h += fact('中位 token 比 A/B', ratio(c.total.median_token_ratio_a_over_b));
+  h += fact('CoT 中位比 A/B', ratio(c.total.median_reasoning_ratio_a_over_b));
+  h += fact('CoT 总和比 A/B', ratio(c.total.sum_reasoning_ratio_a_over_b));
+  h += fact('CoT 中位 A / B', (c.total.a_median_reasoning != null ? fmtInt(Math.round(c.total.a_median_reasoning)) : '-') + ' / ' + (c.total.b_median_reasoning != null ? fmtInt(Math.round(c.total.b_median_reasoning)) : '-') + ' tok');
+  h += fact('推理占比 A / B', pct(c.total.a_reasoning_share) + ' / ' + pct(c.total.b_reasoning_share));
   h += fact('中位延迟比 A/B', ratio(c.total.median_latency_ratio_a_over_b));
+  h += fact('截断 A / B', (c.total.a_trunc || 0) + ' / ' + (c.total.b_trunc || 0));
   h += '</div>';
   for (const w of (c.warnings || [])) {
     h += '<div class="err-box" style="background:var(--warn-soft);color:var(--warn);border-color:rgba(217,119,6,.3)">⚠ ' + esc(w) + '</div>';
   }
   h += '<div class="sub-t">逐套件配对统计</div><div class="tbl-wrap"><table><thead><tr>'
     + '<th>套件</th><th>配对</th><th>A 通过率</th><th>B 通过率</th><th>Δ(B−A)</th><th>A 独胜</th><th>B 独胜</th><th>同过</th><th>同败</th>'
-    + '<th>McNemar p</th><th>分差 Δ</th><th>中位 token 比 A/B</th><th>中位延迟比 A/B</th><th>tokens A / B</th><th>A / B 均延迟</th></tr></thead><tbody>';
+    + '<th>McNemar p</th><th>分差 Δ</th><th>中位 token 比 A/B</th><th>CoT 比(中位)</th><th>推理% A/B</th><th>中位延迟比 A/B</th><th>截断 A/B</th><th>tokens A / B</th><th>A / B 均延迟</th></tr></thead><tbody>';
   for (const [name, v] of Object.entries(c.suites || {})) {
     if (!v.n_paired) {
-      h += '<tr><td><b>' + esc(name) + '</b></td><td>0</td><td colspan="12" class="faint">无配对用例（A 独有 '
+      h += '<tr><td><b>' + esc(name) + '</b></td><td>0</td><td colspan="16" class="faint">无配对用例（A 独有 '
         + (v.a_only_cases || 0) + ' / B 独有 ' + (v.b_only_cases || 0) + '；tokens A=' + fmtInt(v.a_tokens) + ' / B=' + fmtInt(v.b_tokens) + '）</td></tr>';
       continue;
     }
     const dp = v.delta_pass_rate || 0;
+    const cotMid = (v.a_median_reasoning != null ? fmtInt(Math.round(v.a_median_reasoning)) : '-') + ' / ' + (v.b_median_reasoning != null ? fmtInt(Math.round(v.b_median_reasoning)) : '-');
+    const shares = (v.a_reasoning_share != null ? pct(v.a_reasoning_share) : '-') + ' / ' + (v.b_reasoning_share != null ? pct(v.b_reasoning_share) : '-');
     h += '<tr><td><b>' + esc(name) + '</b></td><td>' + v.n_paired + '</td>'
       + '<td>' + pct(v.a_pass_rate) + '</td><td>' + pct(v.b_pass_rate) + '</td>'
       + '<td><b style="color:' + (dp > 0 ? 'var(--ok)' : (dp < 0 ? 'var(--err)' : 'var(--dim)')) + '">' + (dp >= 0 ? '+' : '') + fmtN(dp * 100, 1) + '%</b></td>'
       + '<td>' + v.a_only + '</td><td>' + v.b_only + '</td><td>' + v.both_pass + '</td><td>' + v.both_fail + '</td>'
       + '<td>' + pHtml(v.mcnemar_p) + '</td>'
       + '<td>' + (v.delta_mean_score >= 0 ? '+' : '') + fmtN(v.delta_mean_score, 3) + '</td>'
-      + '<td>' + ratio(v.median_token_ratio_a_over_b) + '</td><td>' + ratio(v.median_latency_ratio_a_over_b) + '</td>'
+      + '<td>' + ratio(v.median_token_ratio_a_over_b) + '</td>'
+      + '<td>' + ratio(v.median_reasoning_ratio_a_over_b) + '</td>'
+      + '<td>' + shares + '</td>'
+      + '<td>' + ratio(v.median_latency_ratio_a_over_b) + '</td>'
+      + '<td>' + (v.a_trunc || 0) + ' / ' + (v.b_trunc || 0) + '</td>'
       + '<td class="mono">' + fmtInt(v.a_tokens) + ' / ' + fmtInt(v.b_tokens) + '</td>'
-      + '<td>' + fmtN(v.a_avg_latency_s, 2) + ' / ' + fmtN(v.b_avg_latency_s, 2) + 's</td></tr>';
+      + '<td>' + fmtN(v.a_avg_latency_s, 2) + ' / ' + fmtN(v.b_avg_latency_s, 2) + 's</td></tr>'
+      + '<tr><td></td><td colspan="17" class="faint">思考长度：CoT 中位 A / B = ' + cotMid + ' tok · 总 CoT 比 = ' + ratio(v.sum_reasoning_ratio_a_over_b)
+      + ' · 均 CoT A / B = ' + (v.a_mean_reasoning != null ? fmtInt(Math.round(v.a_mean_reasoning)) : '-') + ' / ' + (v.b_mean_reasoning != null ? fmtInt(Math.round(v.b_mean_reasoning)) : '-') + ' tok</td></tr>';
   }
   h += '</tbody></table></div>';
   return h;

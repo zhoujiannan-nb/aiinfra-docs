@@ -1,13 +1,17 @@
 # -*- coding: utf-8 -*-
-"""第二层 · SuperGPQA 学科知识十选一（M-A-P/SuperGPQA，按 seed 分层抽 40 题）。
+"""精简评测 · SuperGPQA 学科知识十选一（M-A-P/SuperGPQA，按 seed 分层抽 100 题）。
 
+角色：主测 —— 知识推理 + 通过率 / CoT token / 思考截断三项一起看（实测量化三档在此最易出现
+16k 截断与 token 膨胀）。
 - 数据：m-a-p/SuperGPQA（ODC-By 1.0）`SuperGPQA-all.jsonl`（26,529 题，约 24MB；首次使用自动缓存到
   data/bench_cache/）。字段：uuid/question/options/answer/answer_letter/discipline/field/subfield/
   difficulty/is_calculation；13 个学科（Science/Engineering/Medicine/…），选项 4–10 个不等。
 - 候选池：只保留「恰好 10 个选项、选项文本互不相同且非空、answer_letter ∈ A–J 且与 answer 文本一致、
   题干非空」的题（选项重复会让题意有歧义，直接不入池）。
-- 抽样：按 seed 在学科内分层抽样——按各学科题量比例用最大余数法分配 40 个名额（如 Science ~15、
-  Engineering ~12、Medicine ~4 …），每学科内 `rng.sample`；同一 seed 完全可复现，不同 seed 换一批题。
+- 抽样：按 seed 在学科内分层抽样——按各学科题量比例用最大余数法分配 100 个名额，每学科内 `rng.sample`；
+  第一轮 40 题沿用旧版抽样序列（同 seed 下旧 40 题原样保留为子集，历史 run 可按 case_key 继续配对），
+  第二轮 60 题用独立 rng 从剩余池按学科比例补足，合并后按 (学科, uuid) 排序；
+  同一 seed 完全可复现，不同 seed 换一批题。
 - 题面：英文四段式（题干 + A–J 选项 + 末行 "Answer: X" 格式要求）；**每题选项顺序按 (seed, uuid)
   确定性重排**（答案字母随选项一起重映射），消除原始数据集的选项位置偏差。
 - 打分：从回复抽选项字母（Answer: X / \boxed{X} / 末行独立字母 / 末行 "X. …" / 唯一 (X)），与
@@ -22,8 +26,9 @@ from .. import bench_data
 
 SEED_MULT = 0x53475051  # "SGPQ"
 REL = "supergpqa/SuperGPQA-all.jsonl"
-DEFAULT_CASES = 40
-MAX_TOKENS = 8192   # 学科题要推理 + 读 10 个选项，给推理模型留足 reasoning 预算
+DEFAULT_CASES = 100  # 扩到 100 题以增加区分度（旧版 40 题原样保留为子集，历史 run 可按 case_key 继续配对）
+BASE_CASES = 40      # 旧版 40 题的抽样序列（原样保留：同 seed 下旧 40 题与历史完全一致）
+MAX_TOKENS = 16384  # 学科题要推理 + 读 10 个选项（8192 实测 40 题中 5 题 reasoning 截断）
 LETTERS = "ABCDEFGHIJ"
 
 PROMPT_TPL = (
@@ -142,26 +147,47 @@ def _make_case(r, seed):
     }
 
 
-def build_cases(seed=0, limit=None, **opts):
-    seed = int(seed)
-    rng = random.Random(seed * SEED_MULT + 131)
-    pool = load_pool()
-    if not pool:
-        raise RuntimeError("SuperGPQA 候选池为空（%s 无有效记录）" % REL)
-    k = min(DEFAULT_CASES, len(pool))
-    groups = {}
-    for r in pool:
-        groups.setdefault(r["discipline"], []).append(r)
+def _sample_round(groups, seed, k, tag=0):
+    """一轮按学科分层的抽样（最大余数法分配名额，每学科 rng.sample）。
+
+    tag=0 的 rng 种子与旧版一致（seed * SEED_MULT + 131），在 k=40 时抽出的 40 题与旧版完全相同；
+    第二轮（tag=1）用独立 rng 从剩余池补足，避免改变第一轮旧题的抽样序列。
+    """
+    rng = random.Random(seed * SEED_MULT + 131 + tag)
     alloc = allocate_by_group({d: len(v) for d, v in groups.items()}, k)
     picked = []
     for disc in sorted(groups):
         n = min(int(alloc.get(disc, 0)), len(groups[disc]))
         if n > 0:
             picked.extend(rng.sample(groups[disc], n))
-    if len(picked) < k:   # 理论上不会发生（名额分配不超池大小）；兜底从全池补足
+    if len(picked) < k:   # 理论上不会发生（名额分配不超池大小）；兜底从池内补足
         have = set(r["uuid"] for r in picked)
-        rest = [r for r in pool if r["uuid"] not in have]
+        rest = [r for g in groups.values() for r in g if r["uuid"] not in have]
         picked.extend(rng.sample(rest, min(k - len(picked), len(rest))))
+    return picked
+
+
+def build_cases(seed=0, limit=None, **opts):
+    seed = int(seed)
+    pool = load_pool()
+    if not pool:
+        raise RuntimeError("SuperGPQA 候选池为空（%s 无有效记录）" % REL)
+    groups = {}
+    for r in pool:
+        groups.setdefault(r["discipline"], []).append(r)
+    total = sum(len(v) for v in groups.values())
+    k = min(DEFAULT_CASES, total)
+    if k <= BASE_CASES:
+        picked = _sample_round(groups, seed, k)
+    else:
+        picked = _sample_round(groups, seed, BASE_CASES)      # 历史 40 题：抽样序列与旧版完全一致
+        have = set(r["uuid"] for r in picked)
+        rest_groups = {}
+        for d, v in groups.items():
+            rest = [r for r in v if r["uuid"] not in have]
+            if rest:
+                rest_groups[d] = rest
+        picked = picked + _sample_round(rest_groups, seed, k - len(picked), tag=1)
     picked.sort(key=lambda r: (r["discipline"], r["uuid"]))
     cases = [_make_case(r, seed) for r in picked[:k]]
     if limit:
