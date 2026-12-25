@@ -56,8 +56,14 @@ def _case_prompt_snapshot(case):
     return {"messages": case.get("messages")}
 
 
-def execute_case(client: ChatClient, case: dict, temperature: float, timeout_params=None):
-    """执行单个用例（单轮或多轮脚本对话），返回统一 output dict。"""
+def execute_case(client: ChatClient, case: dict, temperature: float, timeout_params=None,
+                 extra=None):
+    """执行单个用例（单轮或多轮脚本对话），返回统一 output dict。
+
+    extra : 可选 dict（来自 endpoint.extra.req_params），端点级请求扩展参数（如
+            {"reasoning_effort": "high"}），原样并入每个请求 body；不覆盖
+            temperature / max_tokens / top_p / seed 等显式参数。
+    """
     req = dict(case.get("request") or {})
     params = {"temperature": temperature}
     for k in ("max_tokens", "tools", "tool_choice", "response_format", "top_p", "seed"):
@@ -65,6 +71,8 @@ def execute_case(client: ChatClient, case: dict, temperature: float, timeout_par
             params[k] = req[k]
     if params.get("max_tokens") is None:
         params["max_tokens"] = DEFAULT_MAX_TOKENS.get(case["suite"], 2048)
+    if isinstance(extra, dict) and extra:
+        params["extra"] = dict(extra)
 
     # 多步 Agent 任务：套件模块自带 run_agent（工具循环），不走单轮/固定脚本多轮
     if case.get("agent"):
@@ -426,6 +434,17 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
                             else DEFAULT_TEMPERATURE)
         options = dict(options or {})
 
+    # 端点级请求扩展参数：endpoint.extra.req_params（如 {"reasoning_effort": "high"}）。
+    # 原样并入每个请求 body（不覆盖 temperature/max_tokens 等显式参数），非空时写入 run config；
+    # 续跑优先沿用该 run 已记录的 req_params，保证同一 run 口径一致。
+    _ep_extra = ep.get("extra") if isinstance(ep.get("extra"), dict) else {}
+    _rp = _ep_extra.get("req_params")
+    req_extra = dict(_rp) if isinstance(_rp, dict) else {}
+    if resume_run is not None:
+        _old_rp = (resume_run.get("config") or {}).get("req_params")
+        if isinstance(_old_rp, dict):
+            req_extra = dict(_old_rp)
+
     cases_by_suite = build_plan(names, seed=seed, limit=limit, options=options)
     fp = dataset_fingerprint(cases_by_suite, seed, repeat)
     if resume_run is not None:
@@ -443,7 +462,7 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
         log("  数据集指纹: %s（同 seed/题目/参数 → 同指纹，可逐题配对对比）" % fp)
         return {"dry": True, "plan": plan, "suites": names, "seed": seed,
                 "limit": limit, "repeat": repeat, "dataset_fingerprint": fp,
-                "options": options}
+                "options": options, "req_params": req_extra}
 
     if client is None:
         client = client_from_endpoint(ep, timeout=timeout)
@@ -463,6 +482,8 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
         config.update({"seed": seed, "limit": limit, "repeat": repeat, "conc": conc,
                        "temperature": temperature, "options": options,
                        "timeout_s": timeout, "dataset_fingerprint": fp})
+        if req_extra:
+            config["req_params"] = dict(req_extra)
         run_row = {"id": run_id,
                    "endpoint": resume_run.get("endpoint") or ep.get("name") or "",
                    "model": resume_run.get("model") or ep.get("model") or "",
@@ -475,6 +496,8 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
         config = {"seed": seed, "limit": limit, "repeat": repeat, "conc": conc,
                   "temperature": temperature, "options": options,
                   "timeout_s": timeout, "dataset_fingerprint": fp}
+        if req_extra:
+            config["req_params"] = dict(req_extra)
         run_row = {"id": run_id, "endpoint": ep.get("name") or "", "model": ep.get("model") or "",
                    "collected_at": started, "status": "running", "suites": names,
                    "config": config, "summary": {}, "error": None,
@@ -518,12 +541,13 @@ def run_eval(store, endpoint, suites=None, limit=None, repeat=1, seed=0, conc=4,
             run_id, run_row["endpoint"], run_row["model"], ",".join(names),
             len(done_keys), planned_total, planned_total - len(done_keys), conc, seed, fp))
     else:
-        log("评测启动 %s：端点=%s 模型=%s 套件=%s 题量=%d×%d 并发=%d seed=%d 指纹=%s" % (
+        log("评测启动 %s：端点=%s 模型=%s 套件=%s 题量=%d×%d 并发=%d seed=%d 指纹=%s%s" % (
             run_id, ep.get("name"), ep.get("model"), ",".join(names),
-            sum(len(v) for v in cases_by_suite.values()), repeat, conc, seed, fp))
+            sum(len(v) for v in cases_by_suite.values()), repeat, conc, seed, fp,
+            (" 额外请求参数=%s" % json.dumps(req_extra, ensure_ascii=False)) if req_extra else ""))
 
     def do_one(suite, case, rep):
-        output = execute_case(client, case, temperature)
+        output = execute_case(client, case, temperature, extra=req_extra)
         try:
             score = suites_mod.score(suite, case, output)
         except Exception as e:   # 打分器 bug 不应中断整轮

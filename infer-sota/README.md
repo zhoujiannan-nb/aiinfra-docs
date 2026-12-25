@@ -270,6 +270,10 @@ python cli.py eval-endpoint-del my-dsv4
 
 - 字段：`name / display_name / provider / base_url / model / api_key 或 api_key_env /
   context_window / max_tokens / temperature（默认 0）/ price_in / price_out（元/百万 token）/ extra`。
+- `extra.req_params`（dict，可选）：端点级请求扩展参数，原样并入每个 chat 请求 body（不覆盖
+  temperature / max_tokens / top_p / seed 等显式字段），用于厂商/网关扩展开关，例如
+  `"extra": {"req_params": {"reasoning_effort": "high"}}`。非空时会写入该 run 的 `config.req_params`；
+  续跑沿用 run 已记录的值。普通端点留空即可（请求体不含任何额外字段）。
 - **不要把真实 key 提交进仓库**：`config/endpoints.json` 在 `.gitignore` 中，推荐用 `api_key_env`
   从环境变量读；报告与 Web API 只输出脱敏后的 `api_key_masked`（前 6 + `…` + 后 4）。
 - 启动 CLI / Web 时会自动把 `config/endpoints.json` 同步进 SQLite（按 name upsert）；Web 页面上也可

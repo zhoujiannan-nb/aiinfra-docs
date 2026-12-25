@@ -1011,6 +1011,59 @@ def test_run_eval_dry_does_not_call_or_persist(store, demo_suites):
     assert not os.path.exists(os.path.join(os.path.dirname(store.db_path), "evals"))
 
 
+def test_run_eval_endpoint_req_params_passthrough(store, demo_suites):
+    # endpoint.extra.req_params（如 qoder 网关的 reasoning_effort）原样并入每个请求的 extra，
+    # 不改变 temperature/max_tokens；写入 run config；dry-run 回显；无 req_params 时不带 extra 键。
+    ep = dict(EP, extra={"note": "x", "req_params": {"reasoning_effort": "high"}})
+    fc = FakeChatClient()
+    run = runner.run_eval(store, ep, suites="demo", limit=2, seed=0, client=fc, log=_quiet)
+    assert len(fc.calls) == 2
+    for call in fc.calls:
+        p = call["params"]
+        assert set(p) == {"temperature", "max_tokens", "extra"}
+        assert p["extra"] == {"reasoning_effort": "high"}
+        assert p["temperature"] == 0.0 and p["max_tokens"] == _DemoSuite.MAX_TOKENS
+    assert run["config"]["req_params"] == {"reasoning_effort": "high"}
+    assert run["summary"]["dataset_fingerprint"] == run["config"]["dataset_fingerprint"]
+
+    # 无 req_params（extra 只有 note / 没有 extra 键）→ 请求 params 不出现 extra，config 不出现 req_params
+    for ep2 in (dict(EP, extra={"note": "only"}), dict(EP), dict(EP, extra={"req_params": "bad"})):
+        fc2 = FakeChatClient()
+        run2 = runner.run_eval(store, ep2, suites="demo", limit=1, seed=0, client=fc2, log=_quiet)
+        assert set(fc2.calls[0]["params"]) == {"temperature", "max_tokens"}
+        assert "req_params" not in run2["config"]
+        assert run2["id"] != run["id"]
+
+    # 续跑沿用 run 已记录的 req_params（即使端点配置已被改动）：先造一个被取消的半程 run
+    import threading as _th
+    cancel = _th.Event()
+    seen = []
+
+    def responder(messages, params):
+        seen.append(messages[0]["content"])
+        if len(seen) >= 2:
+            cancel.set()
+        return _chat_ok("ok")
+
+    fc_r = FakeChatClient(responder=responder)
+    half = runner.run_eval(store, ep, suites="demo", limit=3, seed=0, conc=1,
+                           client=fc_r, log=_quiet, cancel=cancel)
+    rid = half["id"]
+    assert half["status"] == "cancelled" and len(seen) == 2
+    ep_changed = dict(EP, extra={"req_params": {"reasoning_effort": "low"}})
+    fc3 = FakeChatClient()
+    done = runner.run_eval(store, ep_changed, conc=1, client=fc3, log=_quiet, resume_id=rid)
+    assert done["status"] == "ok" and [c["messages"][0]["content"] for c in fc3.calls] == ["Q2"]
+    assert fc3.calls[0]["params"]["extra"] == {"reasoning_effort": "high"}
+    assert done["config"]["req_params"] == {"reasoning_effort": "high"}
+
+    # dry-run 回显 req_params
+    d = runner.run_eval(store, ep, suites="demo", limit=1, seed=0, dry=True, log=_quiet)
+    assert d["req_params"] == {"reasoning_effort": "high"}
+    d2 = runner.run_eval(store, dict(EP), suites="demo", limit=1, seed=0, dry=True, log=_quiet)
+    assert d2["req_params"] == {}
+
+
 def test_run_eval_request_error_and_unsupported(store, demo_suites, bench_cache, monkeypatch):
     # 1) 请求失败 → status=error，计入 errors（不是 unsupported），run 本身仍 ok
     fc = FakeChatClient(responder=lambda m, p: _chat_err())
